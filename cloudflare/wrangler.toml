@@ -7,6 +7,9 @@ directory = "./public"
 binding = "ASSETS"
 # Worker must see POST /tts first: otherwise the asset layer maps /tts -> tts.html and rejects the POST with 405
 run_worker_first = true
+# NOTE: this account is on the Workers Free plan: the default limit of 50
+# subrequests per invocation applies (CPU limits cannot be configured either).
+# The API therefore caps SRT decks at LIMITS.srtCues = 40 cues (< 50 sockets).
 
 [[durable_objects.bindings]]
 name = "AUTH"

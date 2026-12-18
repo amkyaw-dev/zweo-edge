@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Text to Speech — Zero MT</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <link rel="stylesheet" href="css/custom.css?v=26">
+  <link rel="stylesheet" href="css/custom.css?v=27">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#060a13">
-  <link rel="icon" type="image/png" href="icons/favicon-32.png?v=26">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=26">
+  <link rel="icon" type="image/png" href="icons/favicon-32.png?v=27">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=27">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Zero MT">
   <meta name="mobile-web-app-capable" content="yes">
@@ -39,10 +39,10 @@
           <section class="studio-pane">
             <div class="pane-head">
               <span class="pane-label" data-en="Script" data-my="စာသား">စာသား</span>
-              <span class="pane-meta"><span id="charCount">0</span> <span data-en="characters" data-my="လုံး">လုံး</span></span>
+              <span class="pane-meta"><span id="charCount">0</span>/<span id="charLimit">5000</span> <span data-en="characters" data-my="လုံး">လုံး</span></span>
             </div>
             <label for="text" data-en="Type or paste your text" data-my="စာသားရိုက်ထည့်ပါ">စာသားရိုက်ထည့်ပါ</label>
-            <textarea id="text" rows="8"
+            <textarea id="text" rows="8" maxlength="5000"
               data-my-ph="ဥပမာ - မင်္ဂလာပါ။ ဒါကတော့ မြန်မာအသံ စမ်းသပ်မှုပါ။"
               data-en-ph="Example — Hello. This is a Myanmar voice test.">မင်္ဂလာပါ။ ဒါကတော့ မြန်မာအသံ စမ်းသပ်မှုပါ။</textarea>
             <p class="hint" data-en="Tip: Ctrl / Cmd + Enter to generate." data-my="အမြန် — Ctrl / Cmd + Enter နှိပ်ရင် ချက်ချင်း ထုတ်မယ်။">အမြန် — Ctrl / Cmd + Enter နှိပ်ရင် ချက်ချင်း ထုတ်မယ်။</p>
@@ -150,7 +150,7 @@
   </main>
   <footer class="site"><span>Zero MT</span></footer>
   <script src="config.js"></script>
-  <script src="js/app.js?v=26"></script>
+  <script src="js/app.js?v=27"></script>
   <script>
     (async () => {
       try { await requireAuth(); }
@@ -184,9 +184,16 @@
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("generate").click();
     });
 
+    const MAX_SRT_BYTES = 200000, MAX_SRT_CUES = 40, MAX_CUE_CHARS = 500;
+    const countSRTCues = (txt) => (txt.match(/\d{1,2}:\d{2}:\d{2},\d{3}\s*-->/g) || []).length;
     $("srtUpload").addEventListener("change", e => {
       const file = e.target.files[0];
       if (!file) return;
+      if (file.size > MAX_SRT_BYTES) {
+        const st = $("srtStatus"); st.className = "msg err";
+        st.textContent = "SRT ဖိုင် " + Math.round(MAX_SRT_BYTES / 1024) + " KB ထက် မကြီးစေရပါ — " + (file.size / 1024).toFixed(0) + " KB ရှိသည်";
+        return;
+      }
       const r = new FileReader();
       r.onload = () => $("srtText").value = r.result;
       r.readAsText(file, "utf-8");
@@ -207,6 +214,7 @@
       const text = $("text").value.trim();
       const status = $("status"); status.className = "msg err"; status.textContent = "";
       if (!text) { status.textContent = "စာသား ထည့်ပါ။"; return; }
+      if (text.length > 5000) { status.textContent = "မအောင်မြင် — စာလုံး 5000 လုံး ထက်မပိုစေရပါ"; return; }
       const btn = $("generate"); setBtnBusy(btn, true, "အသံထုတ်မည်", "Generate audio");
       try {
         const res = await fetch(API + "/tts", {
@@ -257,6 +265,10 @@
       const srtText = $("srtText").value.trim();
       const status = $("srtStatus"); status.className = "msg err"; status.textContent = "";
       if (!srtText) { status.textContent = "SRT ဖိုင်/စာသား ထည့်ပါ။"; return; }
+      if (new TextEncoder().encode(srtText).length > MAX_SRT_BYTES) { status.textContent = "SRT ဖိုင် 200 KB ထက် မကြီးစေရပါ"; return; }
+      const cueCount = countSRTCues(srtText);
+      if (!cueCount) { status.textContent = "SRT တွင် စာကြောင်း မတွေ့ပါ (format စစ်ပါ)"; return; }
+      if (cueCount > MAX_SRT_CUES) { status.textContent = "စာတန်း (cue) " + MAX_SRT_CUES + " ခု ထက်မပိုစေရပါ — " + cueCount + " ခု ရှိသည်"; return; }
       const btn = $("srtGenerate"); setBtnBusy(btn, true, "SRT မှ အသံထုတ်မည်", "Generate from SRT");
       try {
         const res = await fetch(API + "/tts-srt", {

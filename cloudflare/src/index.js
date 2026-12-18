@@ -18,6 +18,15 @@ function normalize(value, unit) {
   return v + unit;
 }
 
+// Input limits (server-enforced). Stay under the Worker invocation subrequest
+// budget: each cue / chunk = 1 socket connect, and the default is 50.
+const LIMITS = {
+  textChars: 5000,     // /tts single-text length
+  srtBytes: 200000,    // SRT payload bytes
+  srtCues: 40,         // SRT cue count (each cue = 1 outbound speech socket)
+  cueChars: 500,       // per SRT cue text length
+};
+
 function readParams(body) {
   const out = {};
   const text = (body.text ?? body.srt_text ?? "").trim();
@@ -75,6 +84,9 @@ async function handleTTS(request, url) {
   const p = readParams(body);
   if (p.error) return Response.json({ detail: p.error }, { status: 400, headers: cors });
   if (!p.text) return Response.json({ detail: "text is required" }, { status: 400, headers: cors });
+  if (p.text.length > LIMITS.textChars) {
+    return Response.json({ detail: `စာလုံး ${LIMITS.textChars} လုံး ထက်မပိုစေရပါ (ထည့်ထားသည် ${p.text.length} လုံး)` }, { status: 413, headers: cors });
+  }
 
   try {
     const audio = await synthesize(p.text, p);
@@ -96,9 +108,26 @@ async function handleTTS_SRT(request, url) {
   const cors = corsFor(request, url).headers;
   const p = readParams(body);
   if (p.error) return Response.json({ detail: p.error }, { status: 400, headers: cors });
+  if (new TextEncoder().encode(p.text).length > LIMITS.srtBytes) {
+    return Response.json({ detail: `SRT ဖိုင် ${(LIMITS.srtBytes / 1024) | 0} KB ထက် မကြီးစေရပါ` }, { status: 413, headers: cors });
+  }
   const cues = parseSRT(p.text);
   if (!cues.length) {
     return Response.json({ detail: "SRT တွင် စာကြောင်း မတွေ့ပါ (format စစ်ပါ)" }, { status: 400, headers: cors });
+  }
+  if (cues.length > LIMITS.srtCues) {
+    return Response.json(
+      { detail: `စာတန်း (cue) ${LIMITS.srtCues} ခု ထက်မပိုစေရပါ (မိမိဖိုင် ${cues.length} ခု ရှိသည်)` },
+      { status: 413, headers: cors }
+    );
+  }
+  for (let i = 0; i < cues.length; i++) {
+    if (cues[i].text.length > LIMITS.cueChars) {
+      return Response.json(
+        { detail: `cue ${i + 1} စာသား ${LIMITS.cueChars} လုံး ထက်မပိုစေရပါ` },
+        { status: 413, headers: cors }
+      );
+    }
   }
 
   const result = [];

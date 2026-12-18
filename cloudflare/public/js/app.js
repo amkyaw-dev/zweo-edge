@@ -100,7 +100,7 @@ const GEAR_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" st
 
 function navHtml(me) {
   const authed = !!me.ok;
-  const LOGO_SVG = '<img src="/icons/logo-mark.png?v=26" width="30" height="30" alt="" aria-hidden="true">';
+  const LOGO_SVG = '<img src="/icons/logo-mark.png?v=27" width="30" height="30" alt="" aria-hidden="true">';
   const here = location.pathname;
   const my = lang === "my";
   const pages = [
