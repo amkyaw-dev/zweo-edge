@@ -126,7 +126,7 @@ def main() -> None:
     manifest.write_text(rewrite_manifest(manifest.read_text(encoding="utf-8")), encoding="utf-8")
 
     items = [{**seed, "url": local_seed_url(seed["url"])} for seed in SEED_DOWNLOADS]
-    (OUT / "downloads.json").write_text(
+    (OUT / "files" / "downloads.json").write_text(
         json.dumps({"items": items}, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
