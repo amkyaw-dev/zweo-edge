@@ -267,23 +267,32 @@
       if (new TextEncoder().encode(srtText).length > MAX_SRT_BYTES) { status.textContent = "SRT ဖိုင် 200 KB ထက် မကြီးစေရပါ"; return; }
       const cueCount = countSRTCues(srtText);
       if (!cueCount) { status.textContent = "SRT တွင် စာကြောင်း မတွေ့ပါ (format စစ်ပါ)"; return; }
-      if (cueCount > MAX_SRT_CUES) { status.textContent = "စာတန်း (cue) " + MAX_SRT_CUES + " ခု ထက်မပိုစေရပါ — " + cueCount + " ခု ရှိသည်"; return; }
       const btn = $("srtGenerate"); setBtnBusy(btn, true, "SRT မှ အသံထုတ်မည်", "Generate from SRT");
       try {
-        const res = await fetch(API + "/tts-srt", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ srt_text: srtText, voice: $("srtVoice").value, rate: fmt(parseInt($("srtRate").value), "%"), pitch: fmt(parseInt($("srtPitch").value), "Hz"), volume: fmt(parseInt($("srtVol").value), "%") }),
-
-          credentials: "include",
-        });
-        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || "error"); }
-        const data = await res.json();
-        if (!data.cues || !data.cues.length) throw new Error("SRT တွင် စာကြောင်း မတွေ့ပါ");
+        // Auto-split into <= MAX_SRT_CUES cue batches (each cue opens one speech
+        // socket on the Worker, which budgets 50 subrequests), then merge the
+        // collected cue audio into a single WAV.
+        const blocks = srtText.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+        const batches = [];
+        for (let b = 0; b < blocks.length; b += MAX_SRT_CUES) batches.push(blocks.slice(b, b + MAX_SRT_CUES).join("\n\n"));
+        const allCues = [];
+        for (let b = 0; b < batches.length; b++) {
+          status.textContent = batches.length > 1 ? "အပိုင်း " + (b + 1) + "/" + batches.length + " ထုတ်နေသည်..." : "… ထုတ်နေသည်...";
+          const res = await fetch(API + "/tts-srt", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ srt_text: batches[b], voice: $("srtVoice").value, rate: fmt(parseInt($("srtRate").value), "%"), pitch: fmt(parseInt($("srtPitch").value), "Hz"), volume: fmt(parseInt($("srtVol").value), "%") }),
+            credentials: "include",
+          });
+          if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || "error"); }
+          const data = await res.json();
+          if (!data.cues || !data.cues.length) throw new Error("SRT တွင် စာကြောင်း မတွေ့ပါ");
+          allCues.push(...data.cues);
+        }
         status.textContent = "… ပေါင်းစပ်နေသည်...";
-        const decoded = await Promise.all(data.cues.map(c => b64toAudio(c.audioB64, c.start)));
+        const decoded = await Promise.all(allCues.map((c) => b64toAudio(c.audioB64, c.start)));
         const sr = decoded[0].sampleRate;
-        const totalMs = Math.max(...data.cues.map(c => c.end), 0);
+        const totalMs = Math.max(...allCues.map((c) => c.end), 0);
         const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
         const off = new Ctx(decoded[0].numberOfChannels, Math.ceil((totalMs / 1000) * sr), sr);
         for (const d of decoded) {
@@ -297,7 +306,7 @@
         const dl = $("srtDownload"); dl.style.display = "inline-flex";
         dl.onclick = () => { const a = document.createElement("a"); a.href = url; a.download = "myanmar_srt_voice.wav"; a.click(); };
         status.className = "msg ok";
-        status.textContent = "အောင်မြင်သည် — " + (blob.size / 1024).toFixed(1) + " KB (WAV)";
+        status.textContent = "အောင်မြင်သည် — " + allCues.length + " cue, " + (blob.size / 1024).toFixed(1) + " KB (WAV)";
       } catch (e) { status.textContent = "မအောင်မြင် — " + e.message; }
       finally { setBtnBusy(btn, false, "SRT မှ အသံထုတ်မည်", "Generate from SRT"); }
     });

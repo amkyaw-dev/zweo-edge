@@ -8,6 +8,9 @@ import time
 from pathlib import Path
 
 import edge_tts
+import miniaudio
+import numpy as np
+import wave as _wave
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -23,9 +26,25 @@ app.add_middleware(
 )
 
 VOICES = ["my-MM-ThihaNeural", "my-MM-NilarNeural"]
-PUBLIC_DIR = Path(__file__).parent / "cloudflare" / "public"
-USERS_FILE = Path(__file__).parent / "users.json"
-DOWNLOADS_FILE = Path(__file__).parent / "downloads.json"
+
+# Input limits (match cloudflare/src/index.js; this Python backend has no
+# 50-subrequest budget, so SRT decks can be much larger).
+LIMITS = {
+    "textChars": 5000,
+    "srtBytes": 200000,
+    "srtCues": 800,
+    "cueChars": 500,
+}
+
+ROOT = Path(__file__).parent
+# Flutter web frontend (built with --base-href /). Falls back to the legacy
+# static site in cloudflare/public when flutter_app/build/web_local is absent.
+FLUTTER_DIR = ROOT / "flutter_app" / "build" / "web_local"
+FLUTTER_MODE = (FLUTTER_DIR / "index.html").exists()
+PUBLIC_DIR = FLUTTER_DIR if FLUTTER_MODE else ROOT / "cloudflare" / "public"
+LEGACY_PUBLIC = ROOT / "cloudflare" / "public"
+USERS_FILE = ROOT / "users.json"
+DOWNLOADS_FILE = ROOT / "downloads.json"
 SESSION_SECRET = "zv-my-voice-2026-session-secret"
 
 ADMIN = {
@@ -34,10 +53,11 @@ ADMIN = {
     "password": "449530@mK",
 }
 
-app.mount("/css", StaticFiles(directory=PUBLIC_DIR / "css"), name="css")
-app.mount("/js", StaticFiles(directory=PUBLIC_DIR / "js"), name="js")
-app.mount("/icons", StaticFiles(directory=PUBLIC_DIR / "icons"), name="icons")
-app.mount("/files", StaticFiles(directory=PUBLIC_DIR / "files"), name="files")
+for _m in ("css", "js", "icons"):
+    _d = PUBLIC_DIR / _m
+    if _d.exists():
+        app.mount(f"/{_m}", StaticFiles(directory=_d), name=_m)
+app.mount("/files", StaticFiles(directory=LEGACY_PUBLIC / "files"), name="files")
 
 
 # ---------------- auth helpers ----------------
@@ -81,6 +101,9 @@ def _save_users(users: dict):
 
 
 def _current(request: Request) -> dict | None:
+    auth = request.headers.get("Authorization", "")
+    if auth.startswith("Bearer "):
+        return _verify_session(auth[7:].strip())
     return _verify_session(request.cookies.get("session"))
 
 
@@ -140,6 +163,24 @@ async def _synth_bytes(text: str, voice: str, rate: str, pitch: str, volume: str
         if chunk["type"] == "audio":
             buf.write(chunk["data"])
     return buf.getvalue()
+
+
+def _decode_pcm(mp3: bytes) -> tuple[int, np.ndarray]:
+    d = miniaudio.decode(mp3, output_format=miniaudio.SampleFormat.SIGNED16)
+    a = np.frombuffer(d.samples, dtype=np.int16)
+    if d.nchannels > 1:
+        a = a.reshape(-1, d.nchannels).mean(axis=1).astype(np.int16)
+    return d.sample_rate, a
+
+
+def _write_wav(mono: np.ndarray, sr: int) -> bytes:
+    bio = io.BytesIO()
+    with _wave.open(bio, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(mono.astype("<i2").tobytes())
+    return bio.getvalue()
 
 
 # ---------------- downloads (apps & links) ----------------
@@ -221,7 +262,7 @@ def _public_download(item: dict) -> dict:
 
 
 # ---------------- pages / static ----------------
-PAGES = {
+PAGES = {} if FLUTTER_MODE else {
     "/": "index.html",
     "/login": "login.html",
     "/register": "register.html",
@@ -244,14 +285,14 @@ for route, filename in PAGES.items():
     app.add_api_route(route, (lambda fn=filename: _page(fn)), methods=["GET"])
 
 
-@app.get("/sw.js")
-def service_worker():
-    return FileResponse(PUBLIC_DIR / "sw.js", media_type="text/javascript")
+if not FLUTTER_MODE:
+    @app.get("/sw.js")
+    def service_worker():
+        return FileResponse(PUBLIC_DIR / "sw.js", media_type="text/javascript")
 
-
-@app.get("/manifest.webmanifest")
-def manifest():
-    return FileResponse(PUBLIC_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+    @app.get("/manifest.webmanifest")
+    def manifest():
+        return FileResponse(PUBLIC_DIR / "manifest.webmanifest", media_type="application/manifest+json")
 
 
 @app.get("/health")
@@ -318,7 +359,7 @@ async def api_login(request: Request):
     if not stored or stored.get("pwdHash") != _sha256(password):
         return JSONResponse({"detail": "Gmail သို့မဟုတ် စကားဝှက် မမှန်ပါ"}, status_code=401)
     token = _make_session({"user": {"gmail": stored["gmail"], "username": stored["username"]}})
-    resp = JSONResponse({"ok": True})
+    resp = JSONResponse({"ok": True, "token": token})
     _set_cookie(resp, request, token, 60 * 60 * 24 * 7)
     return resp
 
@@ -349,7 +390,7 @@ async def api_admin_check(request: Request):
     ):
         return JSONResponse({"detail": "Admin အချက်အလက် မမှန်ပါ"}, status_code=401)
     token = _make_session({"admin": True})
-    resp = JSONResponse({"ok": True, "admin": True})
+    resp = JSONResponse({"ok": True, "admin": True, "token": token})
     _set_cookie(resp, request, token, 60 * 60 * 24)
     return resp
 
@@ -437,6 +478,8 @@ async def tts(request: Request):
     text = str(body.get("text", ""))
     if not text.strip():
         raise HTTPException(400, "text is required")
+    if len(text) > LIMITS["textChars"]:
+        raise HTTPException(413, f"စာလုံး {LIMITS['textChars']} လုံး ထက်မပိုစေရပါ (ထည့်ထားသည် {len(text)} လုံး)")
     voice = body.get("voice", "my-MM-ThihaNeural")
     if voice not in VOICES:
         raise HTTPException(400, f"voice must be one of {VOICES}")
@@ -460,9 +503,16 @@ async def tts_srt(request: Request):
     volume = _normalize(body.get("volume", "+0%"), "volume", "%")
     pitch = _normalize(body.get("pitch", "+0Hz"), "pitch", "Hz")
 
+    if len(srt_text.encode("utf-8")) > LIMITS["srtBytes"]:
+        raise HTTPException(413, f"SRT ဖိုင် {LIMITS['srtBytes'] // 1024} KB ထက် မကြီးစေရပါ")
     cues = parse_srt(srt_text)
     if not cues:
         raise HTTPException(400, "could not parse SRT — check timestamp format")
+    if len(cues) > LIMITS["srtCues"]:
+        raise HTTPException(413, f"စာတန်း (cue) {LIMITS['srtCues']} ခု ထက်မပိုစေရပါ (မိမိဖိုင် {len(cues)} ခု ရှိသည်)")
+    for i, (_, _, text) in enumerate(cues, 1):
+        if len(text) > LIMITS["cueChars"]:
+            raise HTTPException(413, f"cue {i} စာသား {LIMITS['cueChars']} လုံး ထက်မပိုစေရပါ")
 
     result = []
     for i, (start, end, text) in enumerate(cues):
@@ -478,3 +528,61 @@ async def tts_srt(request: Request):
             "audioB64": base64.b64encode(audio).decode(),
         })
     return JSONResponse({"count": len(result), "cues": result})
+
+
+@app.post("/tts-srt-wav")
+async def tts_srt_wav(request: Request):
+    """Synthesize an SRT deck and return a single merged WAV (for Flutter / simple players)."""
+    body = await request.json()
+    voice = body.get("voice", "my-MM-ThihaNeural")
+    if voice not in VOICES:
+        raise HTTPException(400, f"voice must be one of {VOICES}")
+    srt_text = str(body.get("srt_text", ""))
+    if not srt_text.strip():
+        raise HTTPException(400, "srt_text is required")
+    rate = _normalize(body.get("rate", "+0%"), "rate", "%")
+    volume = _normalize(body.get("volume", "+0%"), "volume", "%")
+    pitch = _normalize(body.get("pitch", "+0Hz"), "pitch", "Hz")
+    if len(srt_text.encode("utf-8")) > LIMITS["srtBytes"]:
+        raise HTTPException(413, f"SRT ဖိုင် {LIMITS['srtBytes'] // 1024} KB ထက် မကြီးစေရပါ")
+
+    cues = parse_srt(srt_text)
+    if not cues:
+        raise HTTPException(400, "could not parse SRT — check timestamp format")
+    if len(cues) > LIMITS["srtCues"]:
+        raise HTTPException(413, f"စာတန်း (cue) {LIMITS['srtCues']} ခု ထက်မပိုစေရပါ (မိမိဖိုင် {len(cues)} ခု ရှိသည်)")
+
+    decoded = []
+    sample_rate = 24000
+    for i, (start, end, text) in enumerate(cues):
+        if len(text) > LIMITS["cueChars"]:
+            raise HTTPException(413, f"cue {i + 1} စာသား {LIMITS['cueChars']} လုံး ထက်မပိုစေရပါ")
+        try:
+            mp3 = await _synth_bytes(text, voice, rate, pitch, volume)
+            sr, pcm = _decode_pcm(mp3)
+        except Exception as e:
+            return JSONResponse({"detail": f"cue {i + 1} failed: {e}"}, status_code=502)
+        sample_rate = sr
+        decoded.append((start, end, pcm))
+
+    total_ms = int((max(c[1] for c in cues) + 0.25) * 1000)
+    total = int(total_ms * sample_rate / 1000)
+    buf = np.zeros(total, dtype=np.int16)
+    for start, _end, pcm in decoded:
+        off = int(start * sample_rate)
+        n = min(len(pcm), total - off)
+        if n <= 0:
+            continue
+        chunk = buf[off:off + n].astype(np.int32) + pcm[:n].astype(np.int32)
+        buf[off:off + n] = np.clip(chunk, -32768, 32767).astype(np.int16)
+
+    return Response(content=_write_wav(buf, sample_rate), media_type="audio/wav")
+
+
+if FLUTTER_MODE:
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def flutter_spa(full_path: str):
+        target = FLUTTER_DIR / full_path
+        if full_path and target.is_file():
+            return FileResponse(target)
+        return FileResponse(FLUTTER_DIR / "index.html")

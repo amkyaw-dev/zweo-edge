@@ -26,3 +26,30 @@ palette bg `#060a13`, brand `#2fe6ff` `#5b8cff` `#2ce6a6` `#ffd166`. No emoji.
 - Workerd sockets need `secureTransport: "on"` (not `{tls:true}`).
 - Auth works cross-origin via Bearer token (localStorage) because third-party cookies are often blocked;
   cookie `SameSite=None` is still sent when allowed.
+
+## Flutter web app (v2 site)
+The rebuilt frontend is a Flutter web app in `flutter_app/` (Material 3, dark brand theme, hash routes).
+
+- **Served by**: FastAPI `app.py` — when `flutter_app/build/web_local/index.html` exists the server sets
+  `FLUTTER_MODE` and serves `web_local` at `/`, all SPA paths fall back to `index.html`. All `/tts`, `/tts-srt`,
+  `/api/*`, `/files/*` routes stay in Python.
+- **Build**: `scripts/build-flutter.sh` (base-href `/` -> rebuilds `flutter_app/build/web_local`; pass
+  `/zweo-edge/` for a GitHub Pages sub-path build). Optional `ZEROMT_API=<url>` bakes a custom API base.
+- **API base**: `lib/api.dart` default `http://127.0.0.1:12000`, overridable at runtime via
+  `window.ZEROMT_API` (set in `web/index.html`) or `--dart-define=ZEROMT_API=...`.
+- **Fonts**: Inter (body), Newsreader (display), JetBrains Mono (mono) via Google Fonts links in
+  `web/index.html`; Myanmar script fallback is the bundled **Padauk** font (`assets/fonts/Padauk-*.ttf`,
+  declared in `pubspec.yaml`, referenced through `fontFamilyFallback: ['Padauk']` in `lib/theme.dart`).
+  Without that fallback Burmese renders as tofu boxes in CanvasKit.
+- **Pages**: `lib/pages/` -> `shell_page.dart` (header + bottom nav + IndexedStack), `home_page.dart`,
+  `tts_page.dart` (စာသား / SRT tabs), `download_page.dart` (reads `/api/downloads`), `about_page.dart`,
+  `register_page.dart`, `login_page.dart`, `admin_page.dart` (secret + admin gmail/password ->
+  `/api/admin/check`, users + downloads tabs).
+- **Endpoints used**: `POST /tts` (MP3 bytes), `POST /tts-srt-wav` (single merged WAV, up to 800 cues —
+  the Python backend does not need the Worker's 40-cue split), `/api/login|register|me|logout|reset`,
+  `/api/downloads`, `/api/admin/*`.
+- **Gotchas**: `AppState` is a `ChangeNotifier`; pages that gate on auth must be wrapped in
+  `ListenableBuilder(listenable: AppState.instance, ...)` (otherwise IndexedStack keeps the stale
+  login-required view after login). Hash routing (`#/admin`, `#/login`...) is what `pages`/`web_util` use.
+- **Verify locally**: `flutter analyze`, `flutter build web`, copy to `build/web_local`, restart uvicorn,
+  then reload the page; admin panel: `/admin` -> secret `dondon` + admin gmail/password from `ADMIN` in `app.py`.
