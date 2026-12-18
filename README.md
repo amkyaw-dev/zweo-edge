@@ -39,3 +39,8 @@ Local FastAPI mirror: `pip install -r requirements.txt && uvicorn app:app --port
 - `POST /api/admin/downloads` — admin actions: `list`, `save`, `toggle`, `delete`, `reorder`
 
 Storage: `AuthDO` Durable Object on the Worker, `users.json` / `downloads.json` on the FastAPI mirror (not committed).
+
+## Hosting
+
+- Cloudflare Worker: `cloudflare/` (`npx wrangler deploy`)
+- GitHub Pages (static front-end): https://amkyaw-dev.github.io/zweo-edge/ — built from `cloudflare/public` by `.github/workflows/pages.yml`
