@@ -13,7 +13,7 @@ export function setSocketProvider(fn) {
 async function openSocket(hostname, port, tls) {
   if (socketProvider) return socketProvider(hostname, port, tls);
   const { connect } = await import("cloudflare:sockets");
-  return connect({ hostname, port }, { tls });
+  return connect({ hostname, port }, { secureTransport: tls ? "on" : "off" });
 }
 
 function concat(a, b) {
@@ -67,8 +67,9 @@ export class WSSocket {
       this._readLoop();
     } catch (err) {
       this.readyState = 3; // CLOSED
-      if (this.onerror) this.onerror({ message: err.message || String(err) });
-      if (this.onclose) this.onclose({ code: 1006, reason: err.message });
+      const msg = this.handshakeHead ? `${err.message} (${this.handshakeHead})` : err.message || String(err);
+      if (this.onerror) this.onerror({ message: msg });
+      if (this.onclose) this.onclose({ code: 1006, reason: msg });
     }
   }
 
@@ -96,6 +97,7 @@ export class WSSocket {
       end = indexOfSeq(buf, CRLFCRLF);
     }
     const head = new TextDecoder().decode(buf.subarray(0, end));
+    this.handshakeHead = head.split("\r\n")[0];
     buf = buf.slice(end + 4);
     if (!/^HTTP\/1\.[01] 101/.test(head)) {
       const first = head.split("\r\n")[0];
@@ -146,7 +148,8 @@ export class WSSocket {
     if (f.opcode === 8) {
       this._closed = true;
       this.readyState = 3;
-      if (this.onclose) this.onclose({ code: readInt16(f.payload), reason: "" });
+      const reason = new TextDecoder().decode(f.payload.subarray(2));
+      if (this.onclose) this.onclose({ code: readInt16(f.payload), reason });
       return;
     }
     if (f.opcode === 9) {

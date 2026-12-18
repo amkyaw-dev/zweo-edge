@@ -3,10 +3,6 @@ name: Deploy site to GitHub Pages
 on:
   push:
     branches: [main]
-    paths:
-      - "cloudflare/public/**"
-      - "scripts/build-pages.py"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -28,6 +24,14 @@ jobs:
           python-version: "3.12"
       - name: Build static site (relative URLs for /<repo>/ sub-path)
         run: python scripts/build-pages.py
+      - name: Use GitHub Actions as the Pages source (no-op if already set)
+        continue-on-error: true
+        run: |
+          curl -sS -X PUT \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages" \
+            -d '{"build_type":"workflow"}'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

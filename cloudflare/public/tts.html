@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Text to Speech — Zero MT</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <link rel="stylesheet" href="/css/custom.css?v=23">
+  <link rel="stylesheet" href="/css/custom.css?v=24">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#060a13">
-  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=23">
-  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=23">
+  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=24">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=24">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Zero MT">
   <meta name="mobile-web-app-capable" content="yes">
@@ -149,7 +149,7 @@
     </article>
   </main>
   <footer class="site"><span>Zero MT</span></footer>
-  <script src="/js/app.js?v=23"></script>
+  <script src="/js/app.js?v=24"></script>
   <script>
     (async () => {
       try { await requireAuth(); }
@@ -212,6 +212,8 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text, voice: $("voice").value, rate: fmt(parseInt($("rate").value), "%"), pitch: fmt(parseInt($("pitch").value), "Hz"), volume: fmt(parseInt($("volume").value), "%") }),
+
+          credentials: "include",
         });
         if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || "error"); }
         const blob = await res.blob();
@@ -260,6 +262,8 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ srt_text: srtText, voice: $("srtVoice").value, rate: fmt(parseInt($("srtRate").value), "%"), pitch: fmt(parseInt($("srtPitch").value), "Hz"), volume: fmt(parseInt($("srtVol").value), "%") }),
+
+          credentials: "include",
         });
         if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || "error"); }
         const data = await res.json();

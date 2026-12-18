@@ -6,6 +6,7 @@ async function post(path, data) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data || {}),
+    credentials: "include",
   });
   let body = null;
   try { body = await res.json(); } catch (e) { /* non-JSON */ }
@@ -18,7 +19,7 @@ async function post(path, data) {
 
 async function getMe() {
   try {
-    const res = await fetch(API + "/api/me", { headers: { Accept: "application/json" } });
+    const res = await fetch(API + "/api/me", { headers: { Accept: "application/json" }, credentials: "include" });
     return await res.json();
   } catch (e) {
     return { ok: false, error: "offline" };
@@ -87,7 +88,7 @@ const GEAR_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" st
 
 function navHtml(me) {
   const authed = !!me.ok;
-  const LOGO_SVG = '<img src="/icons/logo-mark.png?v=23" width="30" height="30" alt="" aria-hidden="true">';
+  const LOGO_SVG = '<img src="/icons/logo-mark.png?v=24" width="30" height="30" alt="" aria-hidden="true">';
   const here = location.pathname;
   const my = lang === "my";
   const pages = [

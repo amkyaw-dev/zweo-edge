@@ -11,13 +11,11 @@ export { AuthDO } from "./auth_do.js";
 const VOICES = ["my-MM-ThihaNeural", "my-MM-NilarNeural"];
 
 function normalize(value, unit) {
-  if (/[^+\-\d]/.test(String(value).replace(unit, ""))) {
-    return null;
-  }
-  let v = String(value).replace(unit, "");
-  if (!/^[+-]\d+$/.test(v)) return null;
+  let v = String(value).trim();
+  if (v.endsWith(unit)) v = v.slice(0, -unit.length);
+  if (!/^[+-]?\d+$/.test(v)) return null;
   if (!/^[+-]/.test(v)) v = "+" + v;
-  return v;
+  return v + unit;
 }
 
 function readParams(body) {
@@ -49,41 +47,58 @@ function toBase64(bytes) {
   return btoa(bin);
 }
 
-const audioCors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
+function corsFor(request, url) {
+  const origin = request.headers.get("Origin");
+  const base = { "Cache-Control": "no-store" };
+  if (!origin) return { headers: { ...base, "Access-Control-Allow-Origin": "*" }, crossSite: false };
+  let o;
+  try { o = new URL(origin); } catch { return { headers: { ...base, "Access-Control-Allow-Origin": "*" }, crossSite: false }; }
+  if (o.host === url.host) return { headers: { ...base, "Access-Control-Allow-Origin": o.origin }, crossSite: false };
+  const okHost =
+    (o.protocol === "https:" && (o.hostname === "amkyaw-dev.github.io" || o.hostname.endsWith(".workers.dev"))) ||
+    (o.hostname === "localhost" || o.hostname === "127.0.0.1");
+  if (!okHost) return { headers: { ...base, "Access-Control-Allow-Origin": "null" }, crossSite: false };
+  return {
+    headers: { ...base, "Access-Control-Allow-Origin": o.origin, "Access-Control-Allow-Credentials": "true", Vary: "Origin" },
+    crossSite: true,
+  };
+}
 
-async function handleTTS(request) {
+async function handleTTS(request, url) {
   let body;
   try {
     body = await request.json();
   } catch {
     return Response.json({ detail: "invalid JSON body" }, { status: 400 });
   }
+  const cors = corsFor(request, url).headers;
   const p = readParams(body);
-  if (p.error) return Response.json({ detail: p.error }, { status: 400 });
-  if (!p.text) return Response.json({ detail: "text is required" }, { status: 400 });
+  if (p.error) return Response.json({ detail: p.error }, { status: 400, headers: cors });
+  if (!p.text) return Response.json({ detail: "text is required" }, { status: 400, headers: cors });
 
   try {
     const audio = await synthesize(p.text, p);
     return new Response(audio, {
-      headers: { "Content-Type": "audio/mpeg", ...audioCors },
+      headers: { "Content-Type": "audio/mpeg", ...cors },
     });
   } catch (err) {
-    return Response.json({ detail: `synthesis failed: ${err.message}` }, { status: 502 });
+    return Response.json({ detail: `synthesis failed: ${err.message}` }, { status: 502, headers: cors });
   }
 }
 
-async function handleTTS_SRT(request) {
+async function handleTTS_SRT(request, url) {
   let body;
   try {
     body = await request.json();
   } catch {
     return Response.json({ detail: "invalid JSON body" }, { status: 400 });
   }
+  const cors = corsFor(request, url).headers;
   const p = readParams(body);
-  if (p.error) return Response.json({ detail: p.error }, { status: 400 });
+  if (p.error) return Response.json({ detail: p.error }, { status: 400, headers: cors });
   const cues = parseSRT(p.text);
   if (!cues.length) {
-    return Response.json({ detail: "SRT တွင် စာကြောင်း မတွေ့ပါ (format စစ်ပါ)" }, { status: 400 });
+    return Response.json({ detail: "SRT တွင် စာကြောင်း မတွေ့ပါ (format စစ်ပါ)" }, { status: 400, headers: cors });
   }
 
   const result = [];
@@ -95,16 +110,16 @@ async function handleTTS_SRT(request) {
     } catch (err) {
       return Response.json(
         { detail: `cue ${i + 1} failed: ${err.message} (${cue.text.slice(0, 40)})` },
-        { status: 502 }
+        { status: 502, headers: cors }
       );
     }
   }
-  return Response.json({ count: result.length, cues: result }, { headers: audioCors });
+  return Response.json({ count: result.length, cues: result }, { headers: cors });
 }
 
 // ---------------- Auth API helpers ----------------
-function sessionCookie(token, secure, maxAge) {
-  let c = `session=${token}; Path=/; HttpOnly; SameSite=Lax`;
+function sessionCookie(token, secure, maxAge, sameSite = "Lax") {
+  let c = `session=${token}; Path=/; HttpOnly; SameSite=${sameSite}`;
   if (secure) c += "; Secure";
   if (maxAge) c += `; Max-Age=${maxAge}`;
   return c;
@@ -185,7 +200,8 @@ async function handleApi(request, env, url) {
   const path = url.pathname;
   const secure = url.protocol === "https:";
   const secret = getSecret(env);
-  const cors = { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" };
+  const { headers: cors, crossSite } = corsFor(request, url);
+  const sameSite = crossSite ? "None" : "Lax";
 
   if (path === "/api/me" && request.method === "GET") {
     const payload = await verifySession(getSession(request), secret);
@@ -198,7 +214,7 @@ async function handleApi(request, env, url) {
 
   if (path === "/api/logout" && request.method === "POST") {
     return new Response(JSON.stringify({ ok: true }), {
-      headers: { ...cors, "Set-Cookie": sessionCookie("", secure, 0) },
+      headers: { ...cors, "Set-Cookie": sessionCookie("", secure, 0, sameSite) },
     });
   }
 
@@ -231,7 +247,7 @@ async function handleApi(request, env, url) {
       return Response.json({ detail: "Gmail သို့မဟုတ် စကားဝှက် မမှန်ပါ" }, { status: 401, headers: cors });
     }
     const token = await createSession({ user: { gmail: stored.gmail, username: stored.username } }, secret);
-    return Response.json({ ok: true }, { headers: { ...cors, "Set-Cookie": sessionCookie(token, secure, 60 * 60 * 24 * 7) } });
+    return Response.json({ ok: true }, { headers: { ...cors, "Set-Cookie": sessionCookie(token, secure, 60 * 60 * 24 * 7, sameSite) } });
   }
 
   if (path === "/api/reset" && request.method === "POST") {
@@ -255,7 +271,7 @@ async function handleApi(request, env, url) {
     const token = await createSession({ admin: true }, secret);
     return Response.json(
       { ok: true, admin: true },
-      { headers: { ...cors, "Set-Cookie": sessionCookie(token, secure, 60 * 60 * 24) } }
+      { headers: { ...cors, "Set-Cookie": sessionCookie(token, secure, 60 * 60 * 24, sameSite) } }
     );
   }
 
@@ -324,22 +340,23 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    const cors = {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
-      "Access-Control-Max-Age": "86400",
-    };
     if (request.method === "OPTIONS") {
-      return new Response(null, { headers: cors });
+      return new Response(null, {
+        headers: {
+          ...corsFor(request, url).headers,
+          "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Max-Age": "86400",
+        },
+      });
     }
 
     if (path === "/health") {
-      return Response.json({ status: "ok", voices: VOICES }, { headers: cors });
+      return Response.json({ status: "ok", voices: VOICES }, { headers: corsFor(request, url).headers });
     }
     if (path.startsWith("/api/")) return handleApi(request, env, url);
-    if (path === "/tts" && request.method === "POST") return handleTTS(request);
-    if (path === "/tts-srt" && request.method === "POST") return handleTTS_SRT(request);
+    if (path === "/tts" && request.method === "POST") return handleTTS(request, url);
+    if (path === "/tts-srt" && request.method === "POST") return handleTTS_SRT(request, url);
 
     // Static assets (public/). Worker routes first; everything else is served by ASSETS.
     if (typeof env.ASSETS !== "undefined" && env.ASSETS) {

@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "cloudflare" / "public"
 OUT = ROOT / "dist"
 
+# Backend (Cloudflare Worker) used by the static GitHub Pages front-end.
+API_BASE = "https://zero.amkyaw-dev.workers.dev"
+
 PAGE_MAP = {
     "tts": "tts.html",
     "download": "download.html",
@@ -106,8 +109,18 @@ def main() -> None:
     app_js = OUT / "js" / "app.js"
     app_js.write_text(rewrite_site(app_js.read_text(encoding="utf-8")), encoding="utf-8")
 
+    # API base for the static host (GitHub Pages has no backend of its own)
+    (OUT / "config.js").write_text(f'window.ZEROMT_API = "{API_BASE}";\n', encoding="utf-8")
+    for html in OUT.glob("*.html"):
+        t = html.read_text(encoding="utf-8")
+        if "js/app.js" in t and "config.js" not in t:
+            t = t.replace('<script src="js/app.js', '<script src="config.js"></script>\n  <script src="js/app.js', 1)
+            html.write_text(t, encoding="utf-8")
+
     sw = OUT / "sw.js"
-    sw.write_text(rewrite_sw(sw.read_text(encoding="utf-8")), encoding="utf-8")
+    sw_text = rewrite_sw(sw.read_text(encoding="utf-8"))
+    sw_text = sw_text.replace('  "js/app.js', '  "config.js",\n  "js/app.js', 1)
+    sw.write_text(sw_text, encoding="utf-8")
 
     manifest = OUT / "manifest.webmanifest"
     manifest.write_text(rewrite_manifest(manifest.read_text(encoding="utf-8")), encoding="utf-8")

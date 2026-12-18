@@ -120,9 +120,14 @@ async function synthChunk(text, { voice, rate, pitch, volume }) {
           resolve(out);
         }
       } else if (data instanceof Uint8Array) {
-        if (data.length > 0) {
-          audioParts.push(data);
-          audioBytes += data.length;
+        // Binary frame = [2-byte header length][headers][audio bytes]
+        if (data.length < 2) return;
+        const headerLen = (data[0] << 8) | data[1];
+        if (headerLen + 2 > data.length) return;
+        const audio = data.subarray(headerLen + 2);
+        if (audio.length > 0) {
+          audioParts.push(audio);
+          audioBytes += audio.length;
         }
       }
     };
@@ -131,11 +136,12 @@ async function synthChunk(text, { voice, rate, pitch, volume }) {
       reject(new Error(err?.message || "websocket error"));
     };
 
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       if (!turnEnded) {
+        const code = ev && ev.code ? ` (code ${ev.code}${ev.reason ? ", " + ev.reason : ""})` : "";
         reject(
           new Error(
-            audioBytes > 0 ? "connection closed with incomplete audio" : "connection closed before any audio"
+            (audioBytes > 0 ? "connection closed with incomplete audio" : "connection closed before any audio") + code
           )
         );
       }
