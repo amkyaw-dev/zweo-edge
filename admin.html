@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="my" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — Zero MT</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="css/custom.css?v=24">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#060a13">
+  <link rel="icon" type="image/png" href="icons/favicon-32.png?v=24">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=24">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Zero MT">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,700;1,6..72,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+</head>
+<body>
+  <div id="navhost" class="container"></div>
+  <main class="container admin-wrap">
+    <p class="eyebrow center" data-en="Zero MT · Admin" data-my="Zero MT · Admin">Zero MT · Admin</p>
+
+    <!-- Locked view -->
+    <section id="lockView">
+      <div class="admin-locked">
+        <article class="auth-card">
+          <h2 data-en="Admin Access" data-my="Admin ဝင်ခွင့်"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Admin ဝင်ခွင့်</h2>
+          <p class="msg" id="lockMsg"></p>
+          <div class="field-row">
+            <label for="secret" data-en="Security question — What is your sweetheart's name?" data-my="စကားဝှက်မေးခွန်း — «အချစ်ဆုံးသူနာမည် ဘာလည်း»">စကားဝှက်မေးခွန်း — «အချစ်ဆုံးသူနာမည် ဘာလည်း»</label>
+            <input type="text" id="secret" autocomplete="off" data-my-ph="အဖြေ ရိုက်ထည့်ပါ" data-en-ph="Enter the answer">
+          </div>
+          <div class="field-row">
+            <label for="adminGmail" data-en="Admin Gmail" data-my="Admin Gmail">Admin Gmail</label>
+            <input type="email" id="adminGmail" autocomplete="off">
+          </div>
+          <div class="field-row">
+            <label for="adminPassword" data-en="Admin Password" data-my="Admin စကားဝှက်">Admin စကားဝှက်</label>
+            <input type="password" id="adminPassword" autocomplete="off">
+          </div>
+          <button id="adminCheckBtn" onclick="doAdminCheck()" data-en="Unlock Admin Panel" data-my="Admin Panel ဖွင့်မည်">Admin Panel ဖွင့်မည်</button>
+        </article>
+      </div>
+    </section>
+
+    <!-- Panel view -->
+    <section id="panelView" style="display:none">
+      <h2 data-en="Admin Panel" data-my="Admin Panel"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></span> Admin Panel</h2>
+
+      <div class="grid">
+        <article>
+          <h3><span data-en="Users" data-my="အသုံးပြုသူများ">အသုံးပြုသူများ</span> — <span id="statUsersVal">0</span></h3>
+          <p class="hint" data-en="Total registered accounts" data-my="စုစုပေါင်း အကောင့်">စုစုပေါင်း အကောင့်</p>
+        </article>
+        <article>
+          <h3><span data-en="Downloads" data-my="Downloads">Downloads</span> — <span id="statDownloadsVal">0 / 0</span></h3>
+          <p class="hint" data-en="Items shown on the download page" data-my="Download page ပေါ် ဖော်ပြထားသည့် item">Download page ပေါ် ဖော်ပြထားသည့် item</p>
+        </article>
+      </div>
+
+      <!-- Downloads manager -->
+      <article id="dlCard">
+        <h3 data-en="Downloads &amp; Links" data-my="Downloads &amp; Links စီမံခန့်ခွဲမှု">Downloads &amp; Links စီမံခန့်ခွဲမှု</h3>
+        <p class="hint" data-en="Add your websites, apps and files here — they appear on the Download page. Leave the URL empty for a “coming soon” item." data-my="သင့် website link၊ app နဲ့ ဖိုင်များကို ဒီမှာ ထည့်ပါ — Download page ပေါ် ပေါ်လာမယ်။ URL ဗလာထားရင် «မကြာမီ» အဖြစ် ပြပါမယ်။">သင့် website link၊ app နဲ့ ဖိုင်များကို ဒီမှာ ထည့်ပါ — Download page ပေါ် ပေါ်လာမယ်။ URL ဗလာထားရင် «မကြာမီ» အဖြစ် ပြပါမယ်။</p>
+
+        <form id="itemForm" onsubmit="saveItem(event)">
+          <p class="admin-form-title">
+            <span id="formModeAdd" data-en="Add new item" data-my="အသစ်ထည့်ရန်">အသစ်ထည့်ရန်</span>
+            <span id="formModeEdit" data-en="Edit item" data-my="တည်းဖြတ်နေသည်" hidden>တည်းဖြတ်နေသည်</span>
+          </p>
+          <input type="hidden" id="itemId">
+          <div class="grid">
+            <div class="field-row">
+              <label for="itemTitle" data-en="Title" data-my="ခေါင်းစဉ်">ခေါင်းစဉ်</label>
+              <input type="text" id="itemTitle" required maxlength="120" data-my-ph="ဥပမာ - Zero MT — Android" data-en-ph="e.g. Zero MT — Android">
+            </div>
+            <div class="field-row">
+              <label for="itemLabel" data-en="Button label" data-my="ခလုတ်စာသား">ခလုတ်စာသား</label>
+              <input type="text" id="itemLabel" maxlength="80" data-my-ph="ဥပမာ - APK ဒေါင်းလုဒ်" data-en-ph="e.g. Download APK">
+            </div>
+          </div>
+          <div class="field-row">
+            <label for="itemDesc" data-en="Description" data-my="ဖော်ပြချက်">ဖော်ပြချက်</label>
+            <input type="text" id="itemDesc" maxlength="400" data-my-ph="အတိုချုပ် ရှင်းပြချက်" data-en-ph="Short description">
+          </div>
+          <div class="grid">
+            <div class="field-row">
+              <label for="itemUrl" data-en="URL" data-my="URL">URL</label>
+              <input type="text" id="itemUrl" maxlength="500" placeholder="https://example.com  ·  /files/sample.srt">
+            </div>
+            <div class="field-row">
+              <label for="itemIcon" data-en="Icon" data-my="အိုင်ကွန်">အိုင်ကွန်</label>
+              <select id="itemIcon">
+                <option value="app">App (grid)</option>
+                <option value="android">Android</option>
+                <option value="desktop">Desktop</option>
+                <option value="web">Website</option>
+                <option value="api">API</option>
+                <option value="audio">Audio / Voice</option>
+                <option value="file">File</option>
+                <option value="srt">Subtitle (SRT)</option>
+                <option value="video">Video</option>
+                <option value="tool">Tool</option>
+                <option value="shield">Security</option>
+                <option value="music">Music</option>
+              </select>
+            </div>
+          </div>
+          <label class="admin-check">
+            <input type="checkbox" id="itemVisible" checked>
+            <span data-en="Visible on Download page" data-my="Download page ပေါ် မြင်ရစေမည်">Download page ပေါ် မြင်ရစေမည်</span>
+          </label>
+          <div class="admin-form-actions">
+            <button type="submit" id="saveBtn" data-en="Save" data-my="သိမ်းမည်">သိမ်းမည်</button>
+            <button type="button" class="outline" id="cancelBtn" onclick="resetForm()" hidden data-en="Cancel" data-my="ပယ်ဖျက်">ပယ်ဖျက်</button>
+          </div>
+        </form>
+
+        <p class="msg" id="dlMsg"></p>
+
+        <hr class="admin-sep">
+        <div class="admin-head">
+          <p class="admin-form-title" data-en="Current items" data-my="လက်ရှိ စာရင်း">လက်ရှိ စာရင်း</p>
+          <span class="hint" id="dlCount"></span>
+        </div>
+        <p class="hint" id="dlEmpty" hidden data-en="No items yet — add your first link above." data-my="မရှိသေးပါ — အပေါ်က ဖောင်မှာ ပထမဆုံး link ထည့်ပါ။">မရှိသေးပါ — အပေါ်က ဖောင်မှာ ပထမဆုံး link ထည့်ပါ။</p>
+        <div id="itemsList"></div>
+      </article>
+
+      <!-- Users -->
+      <article>
+        <h3 data-en="Registered Users" data-my="မှတ်ပုံတင်ထားသော အသုံးပြုသူများ">မှတ်ပုံတင်ထားသော အသုံးပြုသူများ</h3>
+        <table class="striped">
+          <thead>
+            <tr><th data-en="Username" data-my="အမည်">အမည်</th><th data-en="Gmail" data-my="Gmail">Gmail</th><th data-en="Joined" data-my="စာရင်းသွင်းချိန်">စာရင်းသွင်းချိန်</th></tr>
+          </thead>
+          <tbody id="usersTbody"></tbody>
+        </table>
+      </article>
+
+      <article>
+        <h3 data-en="Admin" data-my="Admin">Admin</h3>
+        <p>Aung Myo Kyaw</p>
+        <p class="hint">TikTok: @amkyaw-dev1 &nbsp;·&nbsp; Telegram: @amkyawdev</p>
+      </article>
+
+      <a href="index.html" role="button" class="outline" data-en="← Back to home" data-my="← မူလစာမျက်နှာသို့">← မူလစာမျက်နှာသို့</a>
+    </section>
+  </main>
+  <footer class="site"><span>Admin · Zero MT</span></footer>
+  <script src="config.js"></script>
+  <script src="js/app.js?v=24"></script>
+  <script>
+    const ICON_SVG = {
+      app: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+      android: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+      desktop: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+      web: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+      api: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+      audio: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+      file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/>',
+      srt: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/>',
+      video: '<rect x="2" y="5" width="14" height="14" rx="2"/><polygon points="22 7 16 12 22 17 22 7"/>',
+      tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+      shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+      music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+      up: '<path d="m18 15-6-6-6 6"/>',
+      down: '<path d="m6 9 6 6 6-6"/>',
+      edit: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+      trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+      eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+      eyeOff: '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>',
+    };
+    const SVG = (name) => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_SVG[name] || ICON_SVG.app) + '</svg>';
+
+    let items = [];
+    let editingId = null;
+
+    (async () => {
+      const me = await getMe();
+      if (me.admin) showPanel();
+    })();
+
+    async function doAdminCheck() {
+      const msg = document.getElementById("lockMsg");
+      msg.className = "msg err"; msg.textContent = "";
+      const secret = document.getElementById("secret").value.trim();
+      const gmail = document.getElementById("adminGmail").value.trim();
+      const password = document.getElementById("adminPassword").value;
+      if (!secret || !gmail || !password) { msg.textContent = "အဖြေ၊ Gmail နဲ့ စကားဝှက် အကုန်ထည့်ပါ။"; return; }
+      const btn = document.getElementById("adminCheckBtn");
+      btn.disabled = true; btn.textContent = "…";
+      try {
+        await post("/api/admin/check", { secret, gmail, password });
+        showPanel();
+      } catch (e) {
+        msg.textContent = e.message;
+      } finally {
+        btn.disabled = false; btn.textContent = "Admin Panel ဖွင့်မည်";
+      }
+    }
+
+    async function showPanel() {
+      document.getElementById("lockView").style.display = "none";
+      const panel = document.getElementById("panelView");
+      panel.style.display = "block";
+      try {
+        const data = await post("/api/admin/users", {});
+        const tbody = document.getElementById("usersTbody");
+        document.getElementById("statUsersVal").textContent = String(data.users.length);
+        tbody.innerHTML = "";
+        for (const u of data.users) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `<td>${escapeHtml(u.username || "")}</td><td>${escapeHtml(u.gmail)}</td><td>${escapeHtml(new Date(u.createdAt).toLocaleString())}</td>`;
+          tbody.appendChild(tr);
+        }
+      } catch (e) {
+        location.href = "index.html";
+        return;
+      }
+      loadItems();
+    }
+
+    async function loadItems() {
+      try {
+        const data = await post("/api/admin/downloads", { action: "list" });
+        items = data.items || [];
+        renderItems();
+      } catch (e) {
+        setDlMsg(e.message, true);
+      }
+    }
+
+    function setDlMsg(text, isErr) {
+      const el = document.getElementById("dlMsg");
+      el.className = "msg " + (isErr ? "err" : "ok");
+      el.textContent = text || "";
+    }
+
+    function renderItems() {
+      const list = document.getElementById("itemsList");
+      const empty = document.getElementById("dlEmpty");
+      const count = document.getElementById("dlCount");
+      const visibleCount = items.filter((x) => x.visible !== false).length;
+      document.getElementById("statDownloadsVal").textContent = visibleCount + " / " + items.length;
+      count.textContent = visibleCount + " / " + items.length;
+      empty.hidden = items.length > 0;
+      list.innerHTML = "";
+
+      items.forEach((it, idx) => {
+        const row = document.createElement("div");
+        row.className = "admin-item";
+        row.dataset.id = it.id;
+        row.innerHTML = `
+          <span class="item-ico">${SVG(it.icon)}</span>
+          <div class="item-body">
+            <div class="item-title">
+              <span class="js-title"></span>
+              <span class="badge ${it.visible === false ? "off" : ""} js-vis">${it.visible === false ? "hidden" : "visible"}</span>
+              ${it.url ? "" : '<span class="badge soon" data-my="မကြာမီ" data-en="soon">မကြာမီ</span>'}
+            </div>
+            <p class="item-desc js-desc"></p>
+            <div class="item-url js-url"></div>
+          </div>
+          <div class="item-actions">
+            <button type="button" class="outline icon-btn" data-act="up" title="Move up" ${idx === 0 ? "disabled" : ""}>${SVG("up")}</button>
+            <button type="button" class="outline icon-btn" data-act="down" title="Move down" ${idx === items.length - 1 ? "disabled" : ""}>${SVG("down")}</button>
+            <button type="button" class="outline icon-btn" data-act="toggle" title="Show / hide">${SVG(it.visible === false ? "eye" : "eyeOff")}</button>
+            <button type="button" class="outline icon-btn" data-act="edit" title="Edit">${SVG("edit")}</button>
+            <button type="button" class="outline icon-btn" data-act="delete" title="Delete">${SVG("trash")}</button>
+          </div>`;
+        row.querySelector(".js-title").textContent = it.title || "";
+        row.querySelector(".js-desc").textContent = it.desc || "";
+        row.querySelector(".js-url").textContent = it.url || "—";
+        list.appendChild(row);
+      });
+
+      // apply current language to freshly rendered nodes
+      if (typeof applyLang === "function") applyLang();
+    }
+
+    document.getElementById("itemsList").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-act]");
+      if (!btn) return;
+      const row = btn.closest(".admin-item");
+      const id = row.dataset.id;
+      const idx = items.findIndex((x) => x.id === id);
+      if (idx < 0) return;
+      const act = btn.dataset.act;
+
+      if (act === "edit") {
+        editItem(items[idx]);
+        return;
+      }
+      if (act === "delete") {
+        if (!confirm("ဒီ item ကို ဖျက်မှာ သေချာလား?")) return;
+        try {
+          const data = await post("/api/admin/downloads", { action: "delete", id });
+          items = data.items || [];
+          if (editingId === id) resetForm();
+          renderItems();
+          setDlMsg("ဖျက်ပြီးပါပြီ");
+        } catch (err) { setDlMsg(err.message, true); }
+        return;
+      }
+      if (act === "toggle") {
+        try {
+          const data = await post("/api/admin/downloads", { action: "toggle", id });
+          items = data.items || [];
+          renderItems();
+          setDlMsg("Visibility ပြောင်းပြီးပါပြီ");
+        } catch (err) { setDlMsg(err.message, true); }
+        return;
+      }
+      if (act === "up" || act === "down") {
+        const to = act === "up" ? idx - 1 : idx + 1;
+        if (to < 0 || to >= items.length) return;
+        const ids = items.map((x) => x.id);
+        [ids[idx], ids[to]] = [ids[to], ids[idx]];
+        try {
+          const data = await post("/api/admin/downloads", { action: "reorder", ids });
+          items = data.items || [];
+          renderItems();
+          setDlMsg("အစီအစဉ် ပြောင်းပြီးပါပြီ");
+        } catch (err) { setDlMsg(err.message, true); }
+      }
+    });
+
+    function editItem(it) {
+      editingId = it.id;
+      document.getElementById("itemId").value = it.id;
+      document.getElementById("itemTitle").value = it.title || "";
+      document.getElementById("itemDesc").value = it.desc || "";
+      document.getElementById("itemUrl").value = it.url || "";
+      document.getElementById("itemLabel").value = it.label || "";
+      document.getElementById("itemIcon").value = it.icon || "app";
+      document.getElementById("itemVisible").checked = it.visible !== false;
+      document.getElementById("formModeAdd").hidden = true;
+      document.getElementById("formModeEdit").hidden = false;
+      document.getElementById("cancelBtn").hidden = false;
+      setDlMsg("");
+      document.getElementById("dlCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("itemTitle").focus();
+    }
+
+    function resetForm() {
+      editingId = null;
+      document.getElementById("itemForm").reset();
+      document.getElementById("itemId").value = "";
+      document.getElementById("itemVisible").checked = true;
+      document.getElementById("formModeAdd").hidden = false;
+      document.getElementById("formModeEdit").hidden = true;
+      document.getElementById("cancelBtn").hidden = true;
+    }
+
+    async function saveItem(ev) {
+      ev.preventDefault();
+      const btn = document.getElementById("saveBtn");
+      const payload = {
+        id: document.getElementById("itemId").value || undefined,
+        title: document.getElementById("itemTitle").value.trim(),
+        desc: document.getElementById("itemDesc").value.trim(),
+        url: document.getElementById("itemUrl").value.trim(),
+        label: document.getElementById("itemLabel").value.trim(),
+        icon: document.getElementById("itemIcon").value,
+        visible: document.getElementById("itemVisible").checked,
+      };
+      if (!payload.title) { setDlMsg("ခေါင်းစဉ် ထည့်ပါ", true); return; }
+      btn.disabled = true; btn.classList.add("is-busy");
+      try {
+        const data = await post("/api/admin/downloads", { action: "save", item: payload });
+        items = data.items || [];
+        resetForm();
+        renderItems();
+        setDlMsg(payload.id ? "တည်းဖြတ်ပြီးပါပြီ" : "ထည့်ပြီးပါပြီ — Download page ပေါ် ပေါ်လာပါမယ်");
+      } catch (err) {
+        setDlMsg(err.message, true);
+      } finally {
+        btn.disabled = false; btn.classList.remove("is-busy");
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+Zero MT — REST API Guide
+================================
+
+Base URL:  <your-site>/   (Cloudflare Worker or Python server)
+
+All endpoints accept JSON (Content-Type: application/json).
+CORS is open (Access-Control-Allow-Origin: *).
+
+1) Text-to-Speech (MP3)
+   POST /tts
+   {
+     "text": "မင်္ဂလာပါ",
+     "voice": "my-MM-ThihaNeural",   // or my-MM-NilarNeural
+     "rate": "+0%",                  // -50% .. +50%
+     "pitch": "+0Hz",                // -50Hz .. +50Hz
+     "volume": "+0%"                 // -50% .. +50%
+   }
+   -> audio/mpeg (MP3)
+
+2) SRT -> audio (JSON with base64 MP3 per cue)
+   POST /tts-srt
+   {
+     "srt_text": "1\n00:00:01,000 --> 00:00:03,000\nမင်္ဂလာပါ\n",
+     "voice": "my-MM-ThihaNeural",
+     "rate": "+0%", "pitch": "+0Hz", "volume": "+0%"
+   }
+   -> {"count": N, "cues": [{"index","start","end","mime","audioB64"}]}
+   Decode audioB64 in the browser and place each clip at its start ms on an
+   OfflineAudioContext to produce a complete WAV.
+
+3) Auth
+   POST /api/register           {"username","gmail","password"}
+   POST /api/login              {"gmail","password"}        -> sets session cookie
+   POST /api/logout
+   POST /api/reset              {"gmail","password"}        -> change password
+   GET  /api/me                 -> {"ok":bool,"user":{...},"admin":bool}
+
+4) Health
+   GET /health -> {"status":"ok","voices":[...]}
