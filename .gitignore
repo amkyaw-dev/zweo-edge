@@ -1,6 +1,6 @@
 # runtime data / secrets
-users.json
-downloads.json
+/users.json
+/downloads.json
 
 # dependencies & build artifacts
 node_modules/
