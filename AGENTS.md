@@ -1,0 +1,24 @@
+# Zero MT — Zero Myanmar Technology
+
+Myanmar TTS web app. Edge-tts voices `my-MM-ThihaNeural` / `my-MM-NilarNeural` with
+rate/pitch/volume + SRT support. Frontend: Pico CSS, SVG icons, fonts Newsreader/Inter/JetBrains Mono,
+palette bg `#060a13`, brand `#2fe6ff` `#5b8cff` `#2ce6a6` `#ffd166`. No emoji.
+
+## Deployments
+- **Backend + app host**: Cloudflare Worker `zero` -> https://zero.amkyaw-dev.workers.dev
+  - Source: `cloudflare/` (`src/index.js` router/API, `src/edge.js`+`ws.js`+`drm.js` edge-tts via
+    raw WebSocket, `src/auth_do.js` Durable Object for users/downloads).
+  - Deploy: `cd cloudflare && npx wrangler deploy` (secrets via env: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID).
+  - `wrangler.toml` uses `run_worker_first = true` so POST `/tts` is not answered by the asset layer (405).
+- **Static site / GitHub Pages**: https://amkyaw-dev.github.io/zweo-edge/
+  - Pages source is the `main` branch root (legacy build). Workflow `.github/workflows/pages.yml`
+    rebuilds `cloudflare/public` via `scripts/build-pages.py` (relative URLs, `config.js` with API base)
+    and commits it to the root.
+- **Local preview**: FastAPI `app.py` on ports 12000/12001 (serves `cloudflare/public`; `--port` flag).
+
+## Gotchas
+- Binary audio frames from the TTS websocket are `[2-byte header len][headers][audio]`; strip `headerLen+2`.
+- rate/pitch/volume must keep their unit (`+0%`, `+0Hz`) or Microsoft rejects the SSML with close 1007.
+- Workerd sockets need `secureTransport: "on"` (not `{tls:true}`).
+- Auth works cross-origin via Bearer token (localStorage) because third-party cookies are often blocked;
+  cookie `SameSite=None` is still sent when allowed.
