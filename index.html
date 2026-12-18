@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>မြန်မာအသံ Studio</title>
+<style>
+ :root {
+  --bg: #0f172a; --card: #1e293b; --card2: #273449;
+  --accent: #22d3ee; --accent2: #a78bfa;
+  --text: #e2e8f0; --muted: #94a3b8; --border: #334155;
+  --ok: #34d399; --err: #f87171;
+ }
+ * { box-sizing: border-box; margin: 0; padding: 0; }
+ body {
+  font-family: Arial, "Noto Sans Myanmar", "Padauk", sans-serif;
+  background: radial-gradient(1200px 600px at 80% -10%, #1e3a5f 0%, transparent 60%),
+        radial-gradient(900px 500px at 10% 110%, #312e81 0%, transparent 55%), var(--bg);
+  color: var(--text); min-height: 100vh; padding: 24px 16px 60px;
+ }
+ .wrap { max-width: 680px; margin: 0 auto; }
+ header { text-align: center; margin-bottom: 26px; }
+ h1 { font-size: 28px; margin-bottom: 6px; }
+ h1 span { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+ .sub { color: var(--muted); font-size: 14px; }
+ .card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+  padding: 20px; margin-bottom: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.35);
+ }
+ label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; font-weight: 600; }
+ textarea, select {
+  width: 100%; background: var(--card2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 15px;
+  resize: vertical; min-height: 84px; outline: none;
+ }
+ textarea:focus, select:focus { border-color: var(--accent); }
+ .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+ .field { margin-top: 14px; }
+ .val { color: var(--accent); font-weight: 700; font-size: 13px; }
+ input[type=range] { width: 100%; accent-color: var(--accent); margin-top: 6px; }
+ .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+ .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+ .tab-btn {
+  flex: 1; background: var(--card2); color: var(--muted); border: 1px solid var(--border);
+  padding: 10px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer;
+ }
+ .tab-btn.active { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #0b1220; border-color: transparent; }
+ .tab-panel { display: none; }
+ .tab-panel.active { display: block; }
+ code { background: #0f172a; color: var(--accent); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+ .actions { display: flex; gap: 12px; margin-top: 18px; }
+ button {
+  flex: 1; border: 0; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 700; cursor: pointer;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #0b1220;
+  transition: transform .08s ease, filter .15s ease;
+ }
+ button:hover { filter: brightness(1.1); }
+ button:active { transform: scale(.97); }
+ button:disabled { opacity: .55; cursor: not-allowed; }
+ #player { width: 100%; margin-top: 14px; display: none; }
+ .status { margin-top: 14px; font-size: 13px; }
+ .status.ok { color: var(--ok); }
+ .status.err { color: var(--err); }
+ .badge { font-size: 11px; background: #0e7490; color: #cffafe; padding: 3px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header>
+  <h1>မြန်မာအသံ <span>Studio</span></h1>
+  <div class="sub">edge-tts · my-MM-ThihaNeural / my-MM-NilarNeural · rate · pitch · volume</div>
+ </header>
+
+ <div class="card">
+  <div class="tabs">
+   <button class="tab-btn active" data-tab="tabText"> စာသား</button>
+   <button class="tab-btn" data-tab="tabSrt"> SRT → အသံ</button>
+  </div>
+
+  <div class="tab-panel active" id="tabText">
+   <label for="text">စာသားထည့်ပါ</label>
+   <textarea id="text" rows="4" placeholder="ဥပမာ - မင်္ဂလာပါ။ ဒါကတော့ မြန်မာအသံ စမ်းသပ်မှုပါ။">မင်္ဂလာပါ။ ဒါကတော့ မြန်မာအသံ စမ်းသပ်မှုပါ။</textarea>
+
+   <div class="row">
+    <div>
+     <label for="voice">အသံ <span class="badge">voice</span></label>
+     <select id="voice">
+      <option value="my-MM-ThihaNeural">Thiha (သီဟ) — အမျိုးသား</option>
+      <option value="my-MM-NilarNeural">Nilar (နီလာ) — အမျိုးသမီး</option>
+     </select>
+    </div>
+    <div>
+     <label for="rate">အမြန်နှုန်း <span class="badge">rate</span></label>
+     <input type="range" id="rate" min="-50" max="50" step="5" value="0">
+     <div class="hint"><span class="val" id="rateVal">+0%</span></div>
+    </div>
+   </div>
+
+   <div class="row">
+    <div>
+     <label for="pitch">အသံအနိမ့်အမြင့် <span class="badge">pitch</span></label>
+     <input type="range" id="pitch" min="-50" max="50" step="5" value="0">
+     <div class="hint"><span class="val" id="pitchVal">+0Hz</span></div>
+    </div>
+    <div>
+     <label for="volume">အသံအတိုးအကျယ် <span class="badge">volume</span></label>
+     <input type="range" id="volume" min="-50" max="50" step="5" value="0">
+     <div class="hint"><span class="val" id="volumeVal">+0%</span></div>
+    </div>
+   </div>
+
+   <div class="actions">
+    <button id="generate"> အသံထုတ်မည်</button>
+    <button id="download" style="display:none"> ဒေါင်းလုဒ်</button>
+   </div>
+   <audio id="player" controls></audio>
+   <div class="status" id="status"></div>
+  </div>
+
+  <div class="tab-panel" id="tabSrt">
+   <p class="hint">SRT (SubRip subtitle) ဖိုင် upload / ကူးထည့်ပြီး စာကြောင်းလိုက် အသံထုတ်သည်။ timestamp အတိုင်း နေရာချပေးသည်။</p>
+
+   <label>SRT ဖိုင် Upload</label>
+   <input type="file" id="srtUpload" accept=".srt" style="margin-bottom:12px">
+   <label for="srtText">SRT စာသား <span class="badge">paste or edit</span></label>
+   <textarea id="srtText" rows="7" placeholder="1&#10;00:00:01,000 --> 00:00:03,500&#10;မင်္ဂလာပါ&#10;&#10;2&#10;00:00:04,000 --> 00:00:06,500&#10;ဒါကတော့ စမ်းသပ်မှုပါ"></textarea>
+
+   <div class="row">
+    <div>
+     <label for="srtVoice">အသံ <span class="badge">voice</span></label>
+     <select id="srtVoice">
+      <option value="my-MM-ThihaNeural">Thiha (သီဟ) — အမျိုးသား</option>
+      <option value="my-MM-NilarNeural">Nilar (နီလာ) — အမျိုးသမီး</option>
+     </select>
+    </div>
+    <div>
+     <label for="srtRate">အမြန်နှုန်း <span class="badge">rate</span></label>
+     <input type="range" id="srtRate" min="-50" max="50" step="5" value="0">
+     <div class="hint"><span class="val" id="srtRateVal">+0%</span></div>
+    </div>
+   </div>
+
+   <div class="row">
+    <div>
+     <label for="srtPitch">အသံအနိမ့်အမြင့် <span class="badge">pitch</span></label>
+     <input type="range" id="srtPitch" min="-50" max="50" step="5" value="0">
+     <div class="hint"><span class="val" id="srtPitchVal">+0Hz</span></div>
+    </div>
+    <div>
+     <label for="srtVol">အသံအတိုးအကျယ် <span class="badge">volume</span></label>
+     <input type="range" id="srtVol" min="-50" max="50" step="5" value="0">
+     <div class="hint"><span class="val" id="srtVolVal">+0%</span></div>
+    </div>
+   </div>
+
+   <div class="actions">
+    <button id="srtGenerate"> SRT ဖတ်ပြီး အသံထုတ်မည်</button>
+    <button id="srtDownload" style="display:none"> WAV ဒေါင်းလုဒ်</button>
+   </div>
+   <audio id="srtPlayer" controls></audio>
+   <div class="status" id="srtStatus"></div>
+  </div>
+ </div>
+
+ <p class="hint" style="margin-top:14px">
+   တခြား website / app များက API ကို မိမိဘာသာ ခေါ်နိုင်သည် —
+  <code>POST&nbsp;/tts</code> (MP3) · <code>POST&nbsp;/tts-srt</code> (WAV) · JSON body — CORS open
+ </p>
+
+ <script>
+  const API_BASE = "";
+  const $ = id => document.getElementById(id);
+  const fmt = (v, unit) => (v >= 0 ? "+" : "") + v + unit;
+
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+   btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    $(btn.dataset.tab).classList.add("active");
+   });
+  });
+
+  const bindSlider = (id, valId, unit) => {
+   const el = $(id), out = $(valId);
+   const upd = () => out.textContent = fmt(parseInt(el.value), unit);
+   el.addEventListener("input", upd); upd();
+  };
+  bindSlider("rate", "rateVal", "%");
+  bindSlider("pitch", "pitchVal", "Hz");
+  bindSlider("volume", "volumeVal", "%");
+  bindSlider("srtRate", "srtRateVal", "%");
+  bindSlider("srtPitch", "srtPitchVal", "Hz");
+  bindSlider("srtVol", "srtVolVal", "%");
+
+  $("srtUpload").addEventListener("change", e => {
+   const file = e.target.files[0];
+   if (!file) return;
+   const reader = new FileReader();
+   reader.onload = () => $("srtText").value = reader.result;
+   reader.readAsText(file, "utf-8");
+  });
+
+  const baseUrl = () => API_BASE || location.origin;
+
+  $("generate").addEventListener("click", async () => {
+   const text = $("text").value.trim();
+   const status = $("status"); status.className = "status"; status.textContent = "";
+   if (!text) { status.className = "status err"; status.textContent = "စာသား ထည့်ပါ။"; return; }
+
+   const btn = $("generate"); btn.disabled = true; btn.textContent = " ထုတ်နေသည်...";
+   try {
+    const res = await fetch(baseUrl() + "/tts", {
+     method: "POST",
+     headers: { "Content-Type": "application/json" },
+     body: JSON.stringify({
+      text,
+      voice: $("voice").value,
+      rate: fmt(parseInt($("rate").value), "%"),
+      pitch: fmt(parseInt($("pitch").value), "Hz"),
+      volume: fmt(parseInt($("volume").value), "%"),
+     }),
+    });
+    if (!res.ok) {
+     const err = await res.json().catch(() => ({}));
+     throw new Error(err.detail || "server error");
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const player = $("player");
+    player.src = url; player.style.display = "block";
+    player.play().catch(() => {});
+    const dl = $("download"); dl.style.display = "block";
+    dl.onclick = () => { const a = document.createElement("a"); a.href = url; a.download = "myanmar_voice.mp3"; a.click(); };
+    status.className = "status ok";
+    status.textContent = "အောင်မြင်သည် — " + (blob.size / 1024).toFixed(1) + " KB";
+   } catch (e) {
+    status.className = "status err"; status.textContent = "မအောင်မြင် — " + e.message;
+   } finally {
+    btn.disabled = false; btn.textContent = " အသံထုတ်မည်";
+   }
+  });
+
+  $("srtGenerate").addEventListener("click", async () => {
+   const srtText = $("srtText").value.trim();
+   const status = $("srtStatus"); status.className = "status"; status.textContent = "";
+   if (!srtText) { status.className = "status err"; status.textContent = "SRT ဖိုင်/စာသား ထည့်ပါ။"; return; }
+
+   const btn = $("srtGenerate"); btn.disabled = true; btn.textContent = " စာကြောင်းလိုက် ထုတ်နေသည်... (ကြာနိုင်သည်)";
+   try {
+    const res = await fetch(baseUrl() + "/tts-srt", {
+     method: "POST",
+     headers: { "Content-Type": "application/json" },
+     body: JSON.stringify({
+      srt_text: srtText,
+      voice: $("srtVoice").value,
+      rate: fmt(parseInt($("srtRate").value), "%"),
+      pitch: fmt(parseInt($("srtPitch").value), "Hz"),
+      volume: fmt(parseInt($("srtVol").value), "%"),
+     }),
+    });
+    if (!res.ok) {
+     const err = await res.json().catch(() => ({}));
+     throw new Error(err.detail || "server error");
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const player = $("srtPlayer");
+    player.src = url; player.style.display = "block";
+    player.play().catch(() => {});
+    const dl = $("srtDownload"); dl.style.display = "block";
+    dl.onclick = () => { const a = document.createElement("a"); a.href = url; a.download = "myanmar_srt_voice.wav"; a.click(); };
+    status.className = "status ok";
+    status.textContent = "အောင်မြင်သည် — " + (blob.size / 1024).toFixed(1) + " KB (WAV)";
+   } catch (e) {
+    status.className = "status err"; status.textContent = "မအောင်မြင် — " + e.message;
+   } finally {
+    btn.disabled = false; btn.textContent = " SRT ဖတ်ပြီး အသံထုတ်မည်";
+   }
+  });
+ </script>
+</div>
+</body>
+</html>

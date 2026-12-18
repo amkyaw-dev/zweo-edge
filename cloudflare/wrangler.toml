@@ -1,0 +1,15 @@
+name = "zeromt-edge-tts"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "AUTH"
+class_name = "AuthDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AuthDO"]

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="my" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Text to Speech — Zero MT</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="/css/custom.css?v=22">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#060a13">
+  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=22">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=22">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Zero MT">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,700;1,6..72,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+</head>
+<body>
+  <div id="navhost" class="container"></div>
+  <main class="container studio-wrap">
+    <header class="page-head">
+      <p class="eyebrow center" data-en="Voice Studio" data-my="အသံထုတ်စက်">အသံထုတ်စက်</p>
+      <h2 data-en="Text to Speech Studio" data-my="စာသားမှ အသံထုတ်စက် Studio">စာသားမှ အသံထုတ်စက် Studio</h2>
+      <p class="subtitle center" data-en="Pick a voice, tune it, generate." data-my="အသံရွေး၊ ချိန်ညှိ၊ ထုတ်လိုက်ပါ။">အသံရွေး၊ ချိန်ညှိ၊ ထုတ်လိုက်ပါ။</p>
+    </header>
+    <p id="sessMsg" class="msg"></p>
+
+    <article class="studio">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tabText" data-en="Text" data-my="စာသား"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span> စာသား</button>
+        <button class="tab-btn" data-tab="tabSrt" data-en="SRT → audio" data-my="SRT → အသံ"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg></span> SRT → အသံ</button>
+      </div>
+
+      <!-- Text tab -->
+      <div class="tab-panel active" id="tabText">
+        <div class="studio-grid">
+          <section class="studio-pane">
+            <div class="pane-head">
+              <span class="pane-label" data-en="Script" data-my="စာသား">စာသား</span>
+              <span class="pane-meta"><span id="charCount">0</span> <span data-en="characters" data-my="လုံး">လုံး</span></span>
+            </div>
+            <label for="text" data-en="Type or paste your text" data-my="စာသားရိုက်ထည့်ပါ">စာသားရိုက်ထည့်ပါ</label>
+            <textarea id="text" rows="8"
+              data-my-ph="ဥပမာ - မင်္ဂလာပါ။ ဒါကတော့ မြန်မာအသံ စမ်းသပ်မှုပါ။"
+              data-en-ph="Example — Hello. This is a Myanmar voice test.">မင်္ဂလာပါ။ ဒါကတော့ မြန်မာအသံ စမ်းသပ်မှုပါ။</textarea>
+            <p class="hint" data-en="Tip: Ctrl / Cmd + Enter to generate." data-my="အမြန် — Ctrl / Cmd + Enter နှိပ်ရင် ချက်ချင်း ထုတ်မယ်။">အမြန် — Ctrl / Cmd + Enter နှိပ်ရင် ချက်ချင်း ထုတ်မယ်။</p>
+          </section>
+
+          <section class="studio-pane studio-controls">
+            <div class="pane-head">
+              <span class="pane-label" data-en="Voice &amp; tone" data-my="အသံနှင့် သံစဉ်">အသံနှင့် သံစဉ်</span>
+            </div>
+            <div class="field-row">
+              <label for="voice" data-en="Voice" data-my="အသံ">အသံ</label>
+              <select id="voice">
+                <option value="my-MM-ThihaNeural">Thiha (သီဟ) — အမျိုးသား</option>
+                <option value="my-MM-NilarNeural">Nilar (နီလာ) — အမျိုးသမီး</option>
+              </select>
+            </div>
+            <div class="slider-row">
+              <div class="slider-top">
+                <label for="rate" data-en="Speed (rate)" data-my="အမြန်နှုန်း">အမြန်နှုန်း</label>
+                <span class="val" id="rateVal">+0%</span>
+              </div>
+              <input type="range" id="rate" min="-50" max="50" step="5" value="0">
+            </div>
+            <div class="slider-row">
+              <div class="slider-top">
+                <label for="pitch" data-en="Pitch" data-my="အသံအနိမ့်အမြင့်">အသံအနိမ့်အမြင့်</label>
+                <span class="val" id="pitchVal">+0Hz</span>
+              </div>
+              <input type="range" id="pitch" min="-50" max="50" step="5" value="0">
+            </div>
+            <div class="slider-row">
+              <div class="slider-top">
+                <label for="volume" data-en="Volume" data-my="အသံအတိုးအကျယ်">အသံအတိုးအကျယ်</label>
+                <span class="val" id="volumeVal">+0%</span>
+              </div>
+              <input type="range" id="volume" min="-50" max="50" step="5" value="0">
+            </div>
+            <div class="studio-actions">
+              <button id="generate" data-en="Generate audio" data-my="အသံထုတ်မည်"><span class="spinner" aria-hidden="true"></span><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span><span class="btn-label">အသံထုတ်မည်</span></button>
+              <button id="download" class="outline" style="display:none" data-en="Download MP3" data-my="MP3 ဒေါင်းလုဒ်"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="btn-label">MP3 ဒေါင်းလုဒ်</span></button>
+            </div>
+            <div class="waitbar" id="waitbar" hidden></div>
+            <audio id="player" controls></audio>
+            <p class="msg" id="status"></p>
+          </section>
+        </div>
+      </div>
+
+      <!-- SRT tab -->
+      <div class="tab-panel" id="tabSrt">
+        <div class="studio-grid">
+          <section class="studio-pane">
+            <div class="pane-head">
+              <span class="pane-label">SRT</span>
+              <span class="pane-meta">SubRip (.srt)</span>
+            </div>
+            <p class="hint" data-en="Upload an SRT (SubRip) subtitle file, or paste it. Each caption is synthesized and placed on the timeline." data-my="SRT (SubRip) ဖိုင် upload / ကူးထည့်ပါ။ စာကြောင်းတိုင်းကို အသံထုတ်ပြီး timestamp အတိုင်း နေရာချပေးပါမယ်။">SRT ဖိုင် upload / ကူးထည့်ပါ။ စာကြောင်းတိုင်းကို အသံထုတ်ပြီး timestamp အတိုင်း နေရာချပေးပါမယ်။</p>
+            <input type="file" id="srtUpload" accept=".srt">
+            <textarea id="srtText" rows="10" placeholder="1&#10;00:00:01,000 --> 00:00:03,500&#10;မင်္ဂလာပါ&#10;&#10;2&#10;00:00:04,000 --> 00:00:06,500&#10;ဒါကတော့ စမ်းသပ်မှုပါ"></textarea>
+          </section>
+
+          <section class="studio-pane studio-controls">
+            <div class="pane-head">
+              <span class="pane-label" data-en="Voice &amp; tone" data-my="အသံနှင့် သံစဉ်">အသံနှင့် သံစဉ်</span>
+            </div>
+            <div class="field-row">
+              <label for="srtVoice" data-en="Voice" data-my="အသံ">အသံ</label>
+              <select id="srtVoice">
+                <option value="my-MM-ThihaNeural">Thiha (သီဟ) — အမျိုးသား</option>
+                <option value="my-MM-NilarNeural">Nilar (နီလာ) — အမျိုးသမီး</option>
+              </select>
+            </div>
+            <div class="slider-row">
+              <div class="slider-top">
+                <label for="srtRate" data-en="Speed" data-my="အမြန်နှုန်း">အမြန်နှုန်း</label>
+                <span class="val" id="srtRateVal">+0%</span>
+              </div>
+              <input type="range" id="srtRate" min="-50" max="50" step="5" value="0">
+            </div>
+            <div class="slider-row">
+              <div class="slider-top">
+                <label for="srtPitch" data-en="Pitch" data-my="အသံအနိမ့်အမြင့်">အသံအနိမ့်အမြင့်</label>
+                <span class="val" id="srtPitchVal">+0Hz</span>
+              </div>
+              <input type="range" id="srtPitch" min="-50" max="50" step="5" value="0">
+            </div>
+            <div class="slider-row">
+              <div class="slider-top">
+                <label for="srtVol" data-en="Volume" data-my="အသံအတိုးအကျယ်">အသံအတိုးအကျယ်</label>
+                <span class="val" id="srtVolVal">+0%</span>
+              </div>
+              <input type="range" id="srtVol" min="-50" max="50" step="5" value="0">
+            </div>
+            <div class="studio-actions">
+              <button id="srtGenerate" data-en="Generate from SRT" data-my="SRT မှ အသံထုတ်မည်"><span class="spinner" aria-hidden="true"></span><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg></span><span class="btn-label">SRT မှ အသံထုတ်မည်</span></button>
+              <button id="srtDownload" class="outline" style="display:none" data-en="Download WAV" data-my="WAV ဒေါင်းလုဒ်"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><span class="btn-label">WAV ဒေါင်းလုဒ်</span></button>
+            </div>
+            <div class="waitbar" id="srtWaitbar" hidden></div>
+            <audio id="srtPlayer" controls></audio>
+            <p class="msg" id="srtStatus"></p>
+          </section>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site"><span>Zero MT</span></footer>
+  <script src="/js/app.js?v=22"></script>
+  <script>
+    (async () => {
+      try { await requireAuth(); }
+      catch (e) { return; }
+    })();
+    const $ = id => document.getElementById(id);
+    const fmt = (v, unit) => (v >= 0 ? "+" : "") + v + unit;
+    const labelText = (my, en) => ((localStorage.getItem("lang") || "my") === "my" ? my : en);
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        $(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    const bind = (id, valId, unit) => {
+      const el = $(id), out = $(valId);
+      const upd = () => out.textContent = fmt(parseInt(el.value), unit);
+      el.addEventListener("input", upd); upd();
+    };
+    bind("rate", "rateVal", "%"); bind("pitch", "pitchVal", "Hz"); bind("volume", "volumeVal", "%");
+    bind("srtRate", "srtRateVal", "%"); bind("srtPitch", "srtPitchVal", "Hz"); bind("srtVol", "srtVolVal", "%");
+
+    const textEl = $("text"), countEl = $("charCount");
+    const updCount = () => countEl.textContent = textEl.value.length;
+    textEl.addEventListener("input", updCount); updCount();
+    textEl.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("generate").click();
+    });
+
+    $("srtUpload").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => $("srtText").value = r.result;
+      r.readAsText(file, "utf-8");
+    });
+
+    const setBtnBusy = (btn, busy, myIdle, enIdle) => {
+      const lbl = btn.querySelector(".btn-label");
+      const bar = document.getElementById(btn.id === "generate" ? "waitbar" : "srtWaitbar");
+      btn.disabled = busy;
+      btn.classList.toggle("is-busy", busy);
+      btn.setAttribute("aria-busy", busy ? "true" : "false");
+      if (bar) bar.hidden = !busy;
+      const text = busy ? labelText("ထုတ်နေသည်", "Generating") : labelText(myIdle, enIdle);
+      if (lbl) lbl.textContent = text; else btn.textContent = text;
+    };
+
+    $("generate").addEventListener("click", async () => {
+      const text = $("text").value.trim();
+      const status = $("status"); status.className = "msg err"; status.textContent = "";
+      if (!text) { status.textContent = "စာသား ထည့်ပါ။"; return; }
+      const btn = $("generate"); setBtnBusy(btn, true, "အသံထုတ်မည်", "Generate audio");
+      try {
+        const res = await fetch(API + "/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, voice: $("voice").value, rate: fmt(parseInt($("rate").value), "%"), pitch: fmt(parseInt($("pitch").value), "Hz"), volume: fmt(parseInt($("volume").value), "%") }),
+        });
+        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || "error"); }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const p = $("player"); p.src = url; p.style.display = "block"; p.play().catch(() => {});
+        const dl = $("download"); dl.style.display = "inline-flex";
+        dl.onclick = () => { const a = document.createElement("a"); a.href = url; a.download = "myanmar_voice.mp3"; a.click(); };
+        status.className = "msg ok";
+        status.textContent = "အောင်မြင်သည် — " + (blob.size / 1024).toFixed(1) + " KB";
+      } catch (e) { status.textContent = "မအောင်မြင် — " + e.message; }
+      finally { setBtnBusy(btn, false, "အသံထုတ်မည်", "Generate audio"); }
+    });
+
+    function b64toAudio(source, cueStart) {
+      const bytes = Uint8Array.from(atob(source), c => c.charCodeAt(0));
+      const AC = window.AudioContext || window.webkitAudioContext;
+      return new Promise((resolve, reject) => {
+        const ctx = new AC();
+        ctx.decodeAudioData(bytes.slice().buffer).then(d => { d.__cueStart = cueStart; resolve(d); }).catch(reject);
+      });
+    }
+    function buffersToWav(buf) {
+      const numCh = buf[0].numberOfChannels, sr = buf[0].sampleRate, length = buf[0].length;
+      const n = length * numCh * 2, out = new DataView(new ArrayBuffer(44 + n));
+      const ws = (o, s) => { for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
+      ws(0, "RIFF"); out.setUint32(4, 36 + n, true); ws(8, "WAVE"); ws(12, "fmt ");
+      out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, numCh, true);
+      out.setUint32(24, sr, true); out.setUint32(28, sr * numCh * 2, true); out.setUint16(32, numCh * 2, true);
+      out.setUint16(34, 16, true); ws(36, "data"); out.setUint32(40, n, true);
+      const chans = []; for (let c = 0; c < numCh; c++) chans.push(buf[0].getChannelData(c));
+      let off = 44;
+      for (let i = 0; i < length; i++) for (let c = 0; c < numCh; c++) {
+        const s = Math.max(-1, Math.min(1, chans[c][i]));
+        out.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true); off += 2;
+      }
+      return new Blob([out], { type: "audio/wav" });
+    }
+
+    $("srtGenerate").addEventListener("click", async () => {
+      const srtText = $("srtText").value.trim();
+      const status = $("srtStatus"); status.className = "msg err"; status.textContent = "";
+      if (!srtText) { status.textContent = "SRT ဖိုင်/စာသား ထည့်ပါ။"; return; }
+      const btn = $("srtGenerate"); setBtnBusy(btn, true, "SRT မှ အသံထုတ်မည်", "Generate from SRT");
+      try {
+        const res = await fetch(API + "/tts-srt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ srt_text: srtText, voice: $("srtVoice").value, rate: fmt(parseInt($("srtRate").value), "%"), pitch: fmt(parseInt($("srtPitch").value), "Hz"), volume: fmt(parseInt($("srtVol").value), "%") }),
+        });
+        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.detail || "error"); }
+        const data = await res.json();
+        if (!data.cues || !data.cues.length) throw new Error("SRT တွင် စာကြောင်း မတွေ့ပါ");
+        status.textContent = "… ပေါင်းစပ်နေသည်...";
+        const decoded = await Promise.all(data.cues.map(c => b64toAudio(c.audioB64, c.start)));
+        const sr = decoded[0].sampleRate;
+        const totalMs = Math.max(...data.cues.map(c => c.end), 0);
+        const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const off = new Ctx(decoded[0].numberOfChannels, Math.ceil((totalMs / 1000) * sr), sr);
+        for (const d of decoded) {
+          const src = off.createBufferSource(); src.buffer = d; src.connect(off.destination);
+          src.start(d.__cueStart / 1000);
+        }
+        const rendered = await off.startRendering();
+        const blob = buffersToWav([rendered]);
+        const url = URL.createObjectURL(blob);
+        const p = $("srtPlayer"); p.src = url; p.style.display = "block"; p.play().catch(() => {});
+        const dl = $("srtDownload"); dl.style.display = "inline-flex";
+        dl.onclick = () => { const a = document.createElement("a"); a.href = url; a.download = "myanmar_srt_voice.wav"; a.click(); };
+        status.className = "msg ok";
+        status.textContent = "အောင်မြင်သည် — " + (blob.size / 1024).toFixed(1) + " KB (WAV)";
+      } catch (e) { status.textContent = "မအောင်မြင် — " + e.message; }
+      finally { setBtnBusy(btn, false, "SRT မှ အသံထုတ်မည်", "Generate from SRT"); }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="my" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — Zero MT</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="/css/custom.css?v=22">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#060a13">
+  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=22">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=22">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Zero MT">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,700;1,6..72,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+</head>
+<body>
+  <main class="auth-wrap">
+    <div class="auth-head">
+      <a href="/" class="auth-logo-link" aria-label="Zero MT">
+        <img src="/icons/logo-mark.png?v=22" alt="Zero MT logo" width="64" height="64" class="auth-logo">
+      </a>
+      <a href="/" class="auth-site">Zero MT</a>
+      <p class="auth-tag">ZERO MYANMAR TECHNOLOGY</p>
+    </div>
+    <article class="auth-card">
+      <h2 data-en="Welcome back" data-my="ပြန်လည်ကြိုဆိုပါတယ်">ပြန်လည်ကြိုဆိုပါတယ်</h2>
+      <p class="msg" id="msg"></p>
+      <div class="field-row">
+        <label for="gmail" data-en="Gmail / Email" data-my="Gmail">Gmail</label>
+        <input type="email" id="gmail" name="gmail" required autocomplete="email"
+               data-my-ph="သင့် Gmail ထည့်ပါ" data-en-ph="Enter your Gmail">
+      </div>
+      <div class="field-row">
+        <label for="password" data-en="Password" data-my="စကားဝှက်">စကားဝှက်</label>
+        <input type="password" id="password" name="password" required autocomplete="current-password"
+               data-my-ph="••••••••" data-en-ph="••••••••">
+      </div>
+      <button id="submitBtn" type="submit" onclick="doLogin()" data-en="Login" data-my="ဝင်မည်">ဝင်မည်</button>
+      <p class="or-divider" data-en="or" data-my="သို့မဟုတ်">သို့မဟုတ်</p>
+      <div style="display:flex;justify-content:space-between;font-size:0.9rem">
+        <a href="/register" data-en="Create a new account" data-my="အကောင့်အသစ်ဖွင့်ရန်">အကောင့်အသစ်ဖွင့်ရန်</a>
+        <a href="/reset" data-en="Forgot password?" data-my="စကားဝှက် မေ့နေလား?">စကားဝှက် မေ့နေလား?</a>
+      </div>
+    </article>
+  </main>
+  <footer class="site"><span>Zero MT</span></footer>
+  <script src="/js/app.js?v=22"></script>
+  <script>
+    async function doLogin() {
+      const msg = document.getElementById("msg");
+      const btn = document.getElementById("submitBtn");
+      msg.className = "msg err"; msg.textContent = "";
+      const gmail = document.getElementById("gmail").value.trim();
+      const password = document.getElementById("password").value;
+      if (!gmail || !password) { msg.textContent = "Gmail နဲ့ စကားဝှက် ထည့်ပါ။"; return; }
+      btn.disabled = true; btn.textContent = "…";
+      try {
+        const res = await post("/api/login", { gmail, password });
+        const me = await getMe();
+        const next = new URLSearchParams(location.search).get("next");
+        if (me.admin && !next) location.href = "/admin";
+        else location.href = next || "/tts";
+      } catch (e) {
+        msg.textContent = e.message;
+      } finally {
+        btn.disabled = false; btn.textContent = (localStorage.getItem("lang") || "my") === "my" ? "ဝင်မည်" : "Login";
+      }
+    }
+    document.getElementById("password").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
+  </script>
+</body>
+</html>

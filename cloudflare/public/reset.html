@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="my" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reset Password — Zero MT</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="/css/custom.css?v=22">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#060a13">
+  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=22">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=22">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Zero MT">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,700;1,6..72,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+</head>
+<body>
+  <main class="auth-wrap">
+    <div class="auth-head">
+      <a href="/" class="auth-logo-link" aria-label="Zero MT">
+        <img src="/icons/logo-mark.png?v=22" alt="Zero MT logo" width="64" height="64" class="auth-logo">
+      </a>
+      <a href="/" class="auth-site">Zero MT</a>
+      <p class="auth-tag">ZERO MYANMAR TECHNOLOGY</p>
+    </div>
+    <article class="auth-card">
+      <h2 data-en="Reset password" data-my="စကားဝှက် ပြန်သတ်မည်">စကားဝှက် ပြန်သတ်မည် <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span></h2>
+      <p class="msg" id="msg"></p>
+      <div class="field-row">
+        <label for="gmail" data-en="Gmail / Email" data-my="Gmail">Gmail</label>
+        <input type="email" id="gmail" required autocomplete="email"
+               data-my-ph="သင့် Gmail ထည့်ပါ" data-en-ph="Enter your Gmail">
+      </div>
+      <div class="field-row">
+        <label for="password" data-en="New password" data-my="စကားဝှက် အသစ်">စကားဝှက် အသစ်</label>
+        <input type="password" id="password" required autocomplete="new-password" minlength="6"
+               data-my-ph="အနည်းဆုံး ၆ လုံး" data-en-ph="At least 6 characters">
+      </div>
+      <div class="field-row">
+        <label for="password2" data-en="Confirm new password" data-my="စကားဝှက် အသစ် ထပ်ရိုက်ပါ">စကားဝှက် အသစ် ထပ်ရိုက်ပါ</label>
+        <input type="password" id="password2" required autocomplete="new-password">
+      </div>
+      <button id="submitBtn" type="submit" onclick="doReset()" data-en="Reset password" data-my="ပြန်သတ်မည်">ပြန်သတ်မည်</button>
+      <p class="or-divider" data-en="Remembered it?" data-my="သတိရသွားပြီလား?">သတိရသွားပြီလား?</p>
+      <p style="text-align:center;font-size:0.9rem"><a href="/login" data-en="Back to login" data-my="ဝင်ရန် ပြန်သွားပါ">ဝင်ရန် ပြန်သွားပါ</a></p>
+    </article>
+  </main>
+  <footer class="site"><span>Zero MT</span></footer>
+  <script src="/js/app.js?v=22"></script>
+  <script>
+    async function doReset() {
+      const msg = document.getElementById("msg");
+      const btn = document.getElementById("submitBtn");
+      msg.className = "msg err"; msg.textContent = "";
+      const gmail = document.getElementById("gmail").value.trim();
+      const password = document.getElementById("password").value;
+      const password2 = document.getElementById("password2").value;
+      if (!gmail || !password) { msg.textContent = "Gmail နဲ့ စကားဝှက် ထည့်ပါ။"; return; }
+      if (password.length < 6) { msg.textContent = "စကားဝှက် အနည်းဆုံး ၆ လုံး ရှိရပါမယ်။"; return; }
+      if (password !== password2) { msg.textContent = "စကားဝှက် နှစ်ခု မတူပါ။"; return; }
+      btn.disabled = true; btn.textContent = "…";
+      try {
+        await post("/api/reset", { gmail, password });
+        msg.className = "msg ok";
+        msg.textContent = "စကားဝှက် ပြောင်းပြီးပါပြီ  ဝင်လို့ရပါပြီ။";
+        setTimeout(() => { location.href = "/login"; }, 1100);
+      } catch (e) {
+        msg.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>

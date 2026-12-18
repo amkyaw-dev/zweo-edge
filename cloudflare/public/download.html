@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="my" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Download — Zero MT</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="/css/custom.css?v=22">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#060a13">
+  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=22">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=22">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Zero MT">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,700;1,6..72,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+</head>
+<body>
+  <div id="navhost" class="container"></div>
+  <main class="container" style="max-width:960px">
+    <p class="eyebrow center" data-en="Apps and Tools" data-my="အက်ပ်များနှင့် ကိရိယာများ">အက်ပ်များနှင့် ကိရိယာများ</p>
+    <h2 data-en="Download Apps" data-my="အက်ပ်များ ဒေါင်းလုဒ်">အက်ပ်များ ဒေါင်းလုဒ်</h2>
+    <p class="hint" data-en="Apps, tools and links from Zero MT." data-my="Zero MT ရဲ့ အက်ပ်၊ ကိရိယာနှင့် link များ။">Zero MT ရဲ့ အက်ပ်၊ ကိရိယာနှင့် link များ။</p>
+
+    <p class="hint center" id="dlLoading">…</p>
+    <div class="app-grid" id="downloadGrid" aria-live="polite"></div>
+    <p class="hint center" id="dlEmpty" hidden data-en="Nothing here yet — check back soon." data-my="မရှိသေးပါ — နောက်မှ ပြန်ကြည့်ပါ။">မရှိသေးပါ — နောက်မှ ပြန်ကြည့်ပါ။</p>
+    <p class="hint center" id="dlError" hidden data-en="Could not load items." data-my="စာရင်း မရယူနိုင်ပါ။">စာရင်း မရယူနိုင်ပါ။</p>
+  </main>
+  <footer class="site"><span>Zero MT</span></footer>
+  <script src="/js/app.js?v=22"></script>
+  <script>
+    const DL_ICONS = {
+      app: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+      android: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+      desktop: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+      web: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+      api: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+      audio: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+      file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/>',
+      srt: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/>',
+      video: '<rect x="2" y="5" width="14" height="14" rx="2"/><polygon points="22 7 16 12 22 17 22 7"/>',
+      tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+      shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+      music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    };
+    const ICON_DL = '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>';
+    const ICON_OPEN = '<polygon points="6 3 20 12 6 21 6 3"/>';
+    const ICON_EXT = '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>';
+    const svgWrap = (inner, size) => '<svg width="' + (size || 24) + '" height="' + (size || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+    const isMy = () => (localStorage.getItem("lang") || "my") === "my";
+    const pick = (my, en) => (isMy() ? my : en);
+
+    function actionIcon(url) {
+      if (!url) return ICON_DL;
+      if (/^https?:\/\//i.test(url)) return ICON_EXT;
+      if (url.indexOf("/files/") !== -1) return ICON_DL;
+      return ICON_OPEN;
+    }
+
+    function renderCard(item) {
+      const card = document.createElement("article");
+      card.className = "app-card";
+
+      const platform = document.createElement("div");
+      platform.className = "platform";
+      platform.innerHTML = '<span class="ico" aria-hidden="true">' + svgWrap(DL_ICONS[item.icon] || DL_ICONS.app, 26) + "</span>";
+      card.appendChild(platform);
+
+      const h3 = document.createElement("h3");
+      h3.textContent = item.title || "";
+      if (!item.url) {
+        const badge = document.createElement("span");
+        badge.className = "badge soon";
+        badge.setAttribute("data-my", "မကြာမီ");
+        badge.setAttribute("data-en", "soon");
+        badge.textContent = pick("မကြာမီ", "soon");
+        h3.appendChild(document.createTextNode(" "));
+        h3.appendChild(badge);
+      }
+      card.appendChild(h3);
+
+      const desc = document.createElement("p");
+      desc.className = "hint";
+      desc.textContent = item.desc || "";
+      card.appendChild(desc);
+
+      const label = item.label || pick("ဒေါင်းလုဒ်", "Download");
+      if (item.url) {
+        const a = document.createElement("a");
+        a.setAttribute("role", "button");
+        a.href = item.url;
+        if (/^https?:\/\//i.test(item.url)) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+        if (item.url.indexOf("/files/") !== -1) a.setAttribute("download", "");
+        a.innerHTML = '<span class="ico" aria-hidden="true">' + svgWrap(actionIcon(item.url), 18) + "</span> ";
+        a.appendChild(document.createTextNode(label));
+        card.appendChild(a);
+      } else {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.disabled = true;
+        btn.innerHTML = '<span class="ico" aria-hidden="true">' + svgWrap(ICON_DL, 18) + "</span> ";
+        btn.appendChild(document.createTextNode(label));
+        card.appendChild(btn);
+      }
+      return card;
+    }
+
+    async function loadDownloads() {
+      const grid = document.getElementById("downloadGrid");
+      const loading = document.getElementById("dlLoading");
+      const empty = document.getElementById("dlEmpty");
+      const err = document.getElementById("dlError");
+      try {
+        const res = await fetch("/api/downloads", { headers: { Accept: "application/json" } });
+        if (!res.ok) throw new Error("http " + res.status);
+        const data = await res.json();
+        const items = Array.isArray(data.items) ? data.items : [];
+        grid.innerHTML = "";
+        items.forEach((it) => grid.appendChild(renderCard(it)));
+        loading.hidden = true;
+        empty.hidden = items.length > 0;
+        err.hidden = true;
+        if (typeof applyLang === "function") applyLang();
+      } catch (e) {
+        loading.hidden = true;
+        err.hidden = false;
+      }
+    }
+
+    loadDownloads();
+  </script>
+</body>
+</html>

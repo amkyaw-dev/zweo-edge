@@ -1,0 +1,18 @@
+# runtime data / secrets
+users.json
+downloads.json
+
+# dependencies & build artifacts
+node_modules/
+cloudflare/.wrangler/
+__pycache__/
+*.pyc
+
+# logs & temp media
+*.log
+*.mp3
+
+# legacy local-only folders
+space/
+static_space/
+.DS_Store

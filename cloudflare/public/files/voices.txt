@@ -1,0 +1,11 @@
+Zero MT — Available Voices
+================================
+- my-MM-ThihaNeural  (သီဟ — အမျိုးသား / male)
+- my-MM-NilarNeural  (နီလာ — အမျိုးသမီး / female)
+
+Parameters
+- rate:   percentage, e.g. +10% (faster) / -10% (slower), range -50%..+50%
+- pitch:  Hz, e.g. +5Hz (higher) / -5Hz (lower), range -50Hz..+50Hz
+- volume: percentage, e.g. +10% (louder) / -10% (quieter), range -50%..+50%
+
+Note: values must include an explicit sign. "+0%" is the default neutral setting.
