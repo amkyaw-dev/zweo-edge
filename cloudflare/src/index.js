@@ -254,6 +254,42 @@ function tgSend(env, chatId, text) {
   return tgCall(env, "sendMessage", { chat_id: chatId, text, disable_web_page_preview: true });
 }
 
+async function sendCodeEmail(env, gmail, code, title) {
+  const url = String(env.GAS_MAIL_URL || "").trim();
+  if (!url) return { ok: false, error: "GAS_MAIL_URL secret မသတ်မှတ်ရသေးပါ" };
+  const subject = `Zero MT — ${title}`;
+  const body =
+    `Zero MT — ${title}\n\nGmail: ${gmail}\nကုဒ်: ${code}\nသက်တမ်း: ${RESET_CODE.ttlSec / 60} မိနစ်\n\n` +
+    "ဤကုဒ်ကို Zero MT site (စကားဝှက် ပြန်သတ်ရန် / ဝင်ရန် / စာရင်းသွင်းရန် စာမျက်နှာ) တွင် ထည့်ပါ။ ကိုယ်တိုင် မတောင်းထားပါက လျစ်လျူရှုပါ။";
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: gmail,
+        to: gmail,
+        gmail,
+        recipient: gmail,
+        code,
+        subject,
+        body,
+        message: body,
+        app: "Zero MT",
+      }),
+      redirect: "follow",
+    });
+  } catch (e) {
+    return { ok: false, error: "GAS ချိတ်ဆက်မှု မအောင်မြင်ပါ" };
+  }
+  const text = await res.text().catch(() => "");
+  if (!res.ok) return { ok: false, error: `GAS HTTP ${res.status}` };
+  if (text.length > 2000 || /page not found|script function not found|Error|Exception/i.test(text.slice(0, 500))) {
+    return { ok: false, error: "GAS က error ပြန်ထားသည် (Apps Script ကို Anyone access နဲ့ deploy လုပ်ထားပါ)" };
+  }
+  return { ok: true };
+}
+
 async function doSetting(env, key) {
   const res = await doStub(env).fetch(`https://internal/get?op=setting&key=${encodeURIComponent(key)}`);
   const data = await res.json().catch(() => ({}));
@@ -315,17 +351,27 @@ async function issueCode(env, gmail, purpose, chatOverride) {
     const wait = Math.ceil((RESET_CODE.cooldownSec * 1000 - (now - prev.lastSentAt)) / 1000);
     return { status: 429, detail: `ကုဒ် ထပ်တောင်းဖို့ ${wait} စက္ကန့် စောင့်ပါ` };
   }
-  const chatId = chatOverride || (await tgChatId(env));
-  if (!chatId) {
-    return { status: 503, detail: `Telegram ချိတ်ဆက်မှု မရသေးပါ — Admin Panel မှ @${tgBotName(env)} ကို ချိတ်ဆက်ပါ` };
-  }
   const code = newResetCode();
-  const sent = await tgSend(
-    env,
-    chatId,
-    `Zero MT — ${meta.title}\n\nGmail: ${gmail}\nကုဒ်: ${code}\nသက်တမ်း: ${RESET_CODE.ttlSec / 60} မိနစ်\n\nဤကုဒ်ကို Zero MT site (စကားဝှက် ပြန်သတ်ရန် / ဝင်ရန် စာမျက်နှာ) တွင် ထည့်ပါ။ ကိုယ်တိုင် မတောင်းထားပါက လျစ်လျူရှုပါ။`
-  );
-  if (!sent.ok) return { status: 502, detail: `Telegram ပို့မအောင်မြင်ပါ — ${sent.error}` };
+  let channel = chatOverride ? "telegram" : "";
+  let sent = { ok: false, error: "" };
+  if (!chatOverride && String(env.GAS_MAIL_URL || "").trim()) {
+    const mailRes = await sendCodeEmail(env, gmail, code, meta.title);
+    if (mailRes.ok) channel = "email";
+    else sent = { ok: false, error: mailRes.error };
+  }
+  const chatId = chatOverride || (await tgChatId(env));
+  if (!channel && chatId) {
+    sent = await tgSend(
+      env,
+      chatId,
+      `Zero MT — ${meta.title}\n\nGmail: ${gmail}\nကုဒ်: ${code}\nသက်တမ်း: ${RESET_CODE.ttlSec / 60} မိနစ်\n\nဤကုဒ်ကို Zero MT site (စကားဝှက် ပြန်သတ်ရန် / ဝင်ရန် / စာရင်းသွင်းရန် စာမျက်နှာ) တွင် ထည့်ပါ။ ကိုယ်တိုင် မတောင်းထားပါက လျစ်လျူရှုပါ။`
+    );
+    if (sent.ok) channel = "telegram";
+  }
+  if (!channel) {
+    const reason = sent.error || "Email (GAS_MAIL_URL) ရော Telegram ရော မသတ်မှတ်ရသေးပါ";
+    return { status: 503, detail: `ကုဒ် ပို့လို့ မရသေးပါ — ${reason}` };
+  }
   await doResetSet(env, key, {
     purpose,
     hash: await sha256Hex(code),
@@ -333,7 +379,7 @@ async function issueCode(env, gmail, purpose, chatOverride) {
     lastSentAt: now,
     tries: 0,
   });
-  return { status: 200, ttl: RESET_CODE.ttlSec, bot: tgBotName(env) };
+  return { status: 200, ttl: RESET_CODE.ttlSec, channel, to: channel === "email" ? gmail : tgBotName(env) };
 }
 
 async function verifyCode(env, gmail, purpose, code) {
@@ -512,6 +558,7 @@ async function handleApi(request, env, url) {
       const chatId = envChat || saved;
       return Response.json({
         ok: true, token_set: tokenSet, bot, chat_id: chatId, configured: !!chatId,
+        mail_set: !!String(env.GAS_MAIL_URL || "").trim(),
         source: envChat ? "secret" : saved ? "panel" : "",
       }, { headers: cors });
     }
@@ -541,6 +588,14 @@ async function handleApi(request, env, url) {
       if (!r.ok) return Response.json({ detail: `Telegram ပို့မအောင်မြင် — ${r.error}` }, { status: 502, headers: cors });
       return Response.json({ ok: true, chat_id: chatId }, { headers: cors });
     }
+    if (action === "mail_test") {
+      const gmail = String(body.gmail || "").trim().toLowerCase();
+      if (!GMAIL_RE.test(gmail)) return Response.json({ detail: "Gmail မမှန်ပါ" }, { status: 400, headers: cors });
+      const r = await sendCodeEmail(env, gmail, "000000", "Email စမ်းသပ်ချက်");
+      if (!r.ok) return Response.json({ detail: `Email မပို့နိုင်ပါ — ${r.error}` }, { status: 502, headers: cors });
+      return Response.json({ ok: true, gmail }, { headers: cors });
+    }
+
     if (action === "unlink") {
       if (!envChat) await doSettingSet(env, "telegram_chat_id", "");
       return Response.json({ ok: true, configured: !!envChat }, { headers: cors });

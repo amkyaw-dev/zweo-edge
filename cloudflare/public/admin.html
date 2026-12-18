@@ -138,7 +138,8 @@
         <p class="msg" id="tgMsg"></p>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" id="tgLinkBtn" onclick="tgAction('link')" data-en="Connect Telegram" data-my="Telegram ချိတ်ဆက်မည်">Telegram ချိတ်ဆက်မည်</button>
-          <button type="button" class="outline" id="tgTestBtn" onclick="tgAction('test')" data-en="Send test" data-my="စမ်းသပ်ပို့မည်">စမ်းသပ်ပို့မည်</button>
+          <button type="button" class="outline" id="tgTestBtn" onclick="tgAction('test')" data-en="Send Telegram test" data-my="Telegram စမ်းသပ်ပို့မည်">Telegram စမ်းသပ်ပို့မည်</button>
+          <button type="button" class="outline" id="mailTestBtn" onclick="mailTest()" data-en="Send Email test" data-my="Email စမ်းသပ်ပို့မည်">Email စမ်းသပ်ပို့မည်</button>
         </div>
         <p class="hint" data-en="Send /start to the bot in Telegram, then press Connect." data-my="Telegram မှာ bot ကို /start ပို့ပြီး 「ချိတ်ဆက်မည်」 ကို နှိပ်ပါ။">Telegram မှာ bot ကို /start ပို့ပြီး 「ချိတ်ဆက်မည်」 ကို နှိပ်ပါ။</p>
       </article>
@@ -250,6 +251,7 @@
           el.textContent = "ချိတ်ဆက်ထားသည် — chat id: " + s.chat_id + (s.source === "secret" ? " (secret)" : "");
           el.className = "hint ok";
         }
+        el.textContent += "  ·  Email: " + (s.mail_set ? "ပို့နိုင်သည် (GAS_MAIL_URL ✓)" : "GAS_MAIL_URL မထည့်ရသေး");
       } catch (e) {
         el.textContent = e.message;
       }
@@ -265,6 +267,20 @@
           ? "Telegram ချိတ်ဆက်ပြီးပါပြီ — chat id: " + r.chat_id
           : "စမ်းသပ်မက်ဆေ့ချ် ပို့ပြီးပါပြီ";
         tgStatus();
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
+    async function mailTest() {
+      const gmail = prompt("စမ်းသပ်ပို့မည့် Email ထည့်ပါ / Email to send test to:");
+      if (!gmail) return;
+      const msg = document.getElementById("tgMsg");
+      msg.className = "msg err"; msg.textContent = "…";
+      try {
+        const r = await post("/api/admin/telegram", { action: "mail_test", gmail });
+        msg.className = "msg ok";
+        msg.textContent = "Email စမ်းသပ်မက်ဆေ့ချ် ပို့ပြီးပါပြီ — " + r.gmail;
       } catch (e) {
         msg.textContent = e.message;
       }

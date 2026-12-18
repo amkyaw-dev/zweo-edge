@@ -59,7 +59,7 @@
           <button type="button" id="tgReqBtn" class="outline" onclick="requestRegisterCode()"
                   data-en="Get code" data-my="ကုဒ် တောင်းမည်" style="white-space:nowrap">ကုဒ် တောင်းမည်</button>
         </div>
-        <p class="hint" data-en="Or send /register your@gmail.com to @Zero_Reset_Bot in Telegram." data-my="Telegram @Zero_Reset_Bot မှာ /register your@gmail.com ပို့၍လည်း ကုဒ် ရယူနိုင်ပါတယ်။">Telegram @Zero_Reset_Bot မှာ /register your@gmail.com ပို့၍လည်း ကုဒ် ရယူနိုင်ပါတယ်။</p>
+        <p class="hint" data-en="Or send /register your@gmail.com to @Zero_Reset_Bot in Telegram." data-my="ကုဒ်ကို သင့် Email (သို့) Telegram @Zero_Reset_Bot ကနေ ပို့ပေးမည်။">ကုဒ်ကို သင့် Email (သို့) Telegram @Zero_Reset_Bot ကနေ ပို့ပေးမည်။</p>
       </div>
       <button type="button" id="tgBtn" class="secondary" onclick="doTgRegister()"
               data-en="Create account with Telegram code" data-my="Telegram ကုဒ်ဖြင့် အကောင့်ဖွင့်မည်">Telegram ကုဒ်ဖြင့် အကောင့်ဖွင့်မည်</button>
@@ -104,7 +104,8 @@
       try {
         const r = await post("/api/tg/code", { gmail, purpose: "register" });
         msg.className = "msg ok";
-        msg.textContent = "ကုဒ်ကို @" + (r.bot || "Zero_Reset_Bot") + " (Telegram) မှ ပို့ထားပါသည် — " + Math.round((r.ttl || 600) / 60) + " မိနစ်အတွင်း ထည့်ပါ။";
+        const where = r.channel === "email" ? (r.to || "your email") + " Email" : "@" + (r.to || r.bot || "Zero_Reset_Bot") + " (Telegram)";
+        msg.textContent = "ကုဒ်ကို " + where + " သို့ ပို့ထားပါသည် — " + Math.round((r.ttl || 600) / 60) + " မိနစ်အတွင်း ထည့်ပါ။";
       } catch (e) {
         msg.textContent = e.message;
       } finally {

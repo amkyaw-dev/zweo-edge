@@ -70,6 +70,36 @@ curl -s -X POST "https://api.telegram.org/bot<BOT_TOKEN>/setWebhook"   --data-ur
 `scripts/set-telegram-secrets.sh` နဲ့ `scripts/set-telegram-webhook.sh` ကလည်း
 အလိုအလျောက် လုပ်ပေးပါတယ်။
 
+### Email နဲ့ ကုဒ် ပို့မည် (Google Apps Script)
+
+Telegram မဟုတ်ဘဲ **Email** နဲ့ 6 လုံး ကုဒ် ပို့ချင်ရင် Google Apps Script Web App
+(`GAS_MAIL_URL`) ကို secret အနေနဲ့ ထည့်ပါ (ပို့မည့် email က user တို့ရဲ့ gmail ပါ):
+
+```bash
+printf '%s' 'https://script.google.com/macros/s/.../exec' | npx wrangler secret put GAS_MAIL_URL --name zero
+```
+
+Backend က JSON POST ပို့ပါတယ် — Apps Script `doPost(e)` ထဲမှာ
+`JSON.parse(e.postData.contents)` နဲ့ ဖတ်ပါ (field: `email`/`to`/`gmail`/`recipient`,
+`code`, `subject`, `body`/`message`):
+
+```js
+function doPost(e) {
+  var d = JSON.parse(e.postData.contents);
+  var to = d.email || d.to || d.gmail || d.recipient;
+  MailApp.sendEmail(to, d.subject || "Zero MT - code", d.body || d.message || "Your code: " + d.code);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+```
+
+**အရေးကြီး — Access setting**: Web app ကို **Deploy → Manage deployments → edit → Who has access:
+"Anyone"** ဆိုပြီး deploy လုပ်ထားပါ။ အခု လက်ရှိ URL က anonymous ကနေ ခေါ်ရင် **HTTP 401** ပြန်ပါတယ်
+(Google login page ဖြစ်နေ) — ဒါကြောင့် Anyone access မဖွင့်ရသေးတဲ့အထိ email ပို့လို့ မရပါဘူး။
+
+Delivery option: `GAS_MAIL_URL` ရှိရင် email ကို ဦးစားပေး၊ မရှိရင် Telegram (chat id ရှိမှ)။
+နှစ်ခုလုံး မရရင် `/api/tg/code`, `/api/reset/request` က 503 ပြန်ပါတယ်။
+
 ## Admin (User မမြင်ရ / Admin Menu ကနေသာ)
 
 `/admin` page မှာ မေးခွန်း «အချစ်ဆုံးသူနာမည် ဘာလည်း» ကို ဖြေပြီး

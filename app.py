@@ -225,6 +225,36 @@ async def _tg_send(chat_id: str, text: str) -> dict:
     return await _tg_call("sendMessage", {"chat_id": chat_id, "text": text, "disable_web_page_preview": True})
 
 
+async def _send_code_email(gmail: str, code: str, title: str) -> dict:
+    url = os.environ.get("GAS_MAIL_URL", "").strip()
+    if not url:
+        return {"ok": False, "error": "GAS_MAIL_URL secret မသတ်မှတ်ရသေးပါ"}
+    subject = f"Zero MT — {title}"
+    body = (
+        f"Zero MT — {title}\n\nGmail: {gmail}\nကုဒ်: {code}\nသက်တမ်း: {RESET_CODE['ttlSec'] // 60} မိနစ်\n\n"
+        "ဤကုဒ်ကို Zero MT site (စကားဝှက် ပြန်သတ်ရန် / ဝင်ရန် / စာရင်းသွင်းရန် စာမျက်နှာ) တွင် ထည့်ပါ။ ကိုယ်တိုင် မတောင်းထားပါက လျစ်လျူရှုပါ။"
+    )
+    payload = json.dumps({
+        "email": gmail, "to": gmail, "gmail": gmail, "recipient": gmail,
+        "code": code, "subject": subject, "body": body, "message": body, "app": "Zero MT",
+    }).encode("utf-8")
+    req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+
+    def _do():
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, r.read().decode("utf-8", errors="replace")
+
+    try:
+        status, text = await asyncio.to_thread(_do)
+    except urllib.error.HTTPError as e:
+        return {"ok": False, "error": f"GAS HTTP {e.code}"}
+    except Exception:
+        return {"ok": False, "error": "GAS ချိတ်ဆက်မှု မအောင်မြင်ပါ"}
+    if len(text) > 2000 or re.search(r"page not found|script function not found|Error|Exception", text[:500], re.I):
+        return {"ok": False, "error": "GAS က error ပြန်ထားသည် (Apps Script ကို Anyone access နဲ့ deploy လုပ်ထားပါ)"}
+    return {"ok": True, "status": status}
+
+
 CODE_PURPOSES = {
     "reset": {"title": "စကားဝှက် ပြန်သတ်ရန် ကုဒ်", "needUser": True},
     "login": {"title": "ဝင်ရောက်ရန် ကုဒ်", "needUser": True},
@@ -253,18 +283,29 @@ async def _issue_code(gmail: str, purpose: str, chat_override: str | None = None
     if prev.get("lastSentAt") and now - prev["lastSentAt"] < RESET_CODE["cooldownSec"]:
         wait = int(RESET_CODE["cooldownSec"] - (now - prev["lastSentAt"])) + 1
         return 429, {"detail": f"ကုဒ် ထပ်တောင်းဖို့ {wait} စက္ကန့် စောင့်ပါ"}
-    chat_id = chat_override or _tg_chat_id()
-    if not chat_id:
-        return 503, {"detail": f"Telegram ချိတ်ဆက်မှု မရသေးပါ — Admin Panel မှ @{_tg_bot_name()} ကို ချိတ်ဆက်ပါ"}
     digits = RESET_CODE["digits"]
     code = f"{secrets.randbelow(10 ** digits):0{digits}d}"
-    sent = await _tg_send(
-        chat_id,
-        f"Zero MT — {meta['title']}\n\nGmail: {gmail}\nကုဒ်: {code}\nသက်တမ်း: {RESET_CODE['ttlSec'] // 60} မိနစ်\n\n"
-        "ဤကုဒ်ကို Zero MT site (စကားဝှက် ပြန်သတ်ရန် / ဝင်ရန် / စာရင်းသွင်းရန် စာမျက်နှာ) တွင် ထည့်ပါ။ ကိုယ်တိုင် မတောင်းထားပါက လျစ်လျူရှုပါ။",
-    )
-    if not sent.get("ok"):
-        return 502, {"detail": f"Telegram ပို့မအောင်မြင် — {sent.get('error')}"}
+    channel = "telegram" if chat_override else ""
+    sent_err = ""
+    if not chat_override and os.environ.get("GAS_MAIL_URL", "").strip():
+        mail_res = await _send_code_email(gmail, code, meta["title"])
+        if mail_res.get("ok"):
+            channel = "email"
+        else:
+            sent_err = mail_res.get("error", "")
+    chat_id = chat_override or _tg_chat_id()
+    if not channel and chat_id:
+        sent = await _tg_send(
+            chat_id,
+            f"Zero MT — {meta['title']}\n\nGmail: {gmail}\nကုဒ်: {code}\nသက်တမ်း: {RESET_CODE['ttlSec'] // 60} မိနစ်\n\n"
+            "ဤကုဒ်ကို Zero MT site (စကားဝှက် ပြန်သတ်ရန် / ဝင်ရန် / စာရင်းသွင်းရန် စာမျက်နှာ) တွင် ထည့်ပါ။ ကိုယ်တိုင် မတောင်းထားပါက လျစ်လျူရှုပါ။",
+        )
+        if sent.get("ok"):
+            channel = "telegram"
+        else:
+            sent_err = sent.get("error", "")
+    if not channel:
+        return 503, {"detail": f"ကုဒ် ပို့လို့ မရသေးပါ — {sent_err or 'Email (GAS_MAIL_URL) ရော Telegram ရော မသတ်မှတ်ရသေးပါ'}"}
     codes[key] = {
         "purpose": purpose,
         "hash": _sha256(code),
@@ -273,7 +314,8 @@ async def _issue_code(gmail: str, purpose: str, chat_override: str | None = None
         "tries": 0,
     }
     _save_reset_codes(codes)
-    return 200, {"ok": True, "ttl": RESET_CODE["ttlSec"], "bot": _tg_bot_name(), "purpose": purpose}
+    to = gmail if channel == "email" else _tg_bot_name()
+    return 200, {"ok": True, "ttl": RESET_CODE["ttlSec"], "channel": channel, "to": to, "purpose": purpose}
 
 
 async def _verify_code(gmail: str, purpose: str, code: str) -> tuple[int, dict]:
@@ -659,10 +701,20 @@ async def api_admin_telegram(request: Request):
     if action == "status":
         saved = str(_load_settings().get("telegram_chat_id") or "")
         chat_id = env_chat or saved
+        mail_set = bool(os.environ.get("GAS_MAIL_URL", "").strip())
         return JSONResponse({
             "ok": True, "token_set": token_set, "bot": bot, "chat_id": chat_id,
-            "configured": bool(chat_id), "source": "secret" if env_chat else ("panel" if saved else ""),
+            "configured": bool(chat_id), "mail_set": mail_set,
+            "source": "secret" if env_chat else ("panel" if saved else ""),
         })
+    if action == "mail_test":
+        gmail = str(body.get("gmail", "")).strip().lower()
+        if not re.fullmatch(GMAIL_RE, gmail):
+            return JSONResponse({"detail": "Gmail မမှန်ပါ"}, status_code=400)
+        r = await _send_code_email(gmail, "000000", "Email စမ်းသပ်ချက်")
+        if not r.get("ok"):
+            return JSONResponse({"detail": f"Email မပို့နိုင်ပါ — {r.get('error')}"}, status_code=502)
+        return JSONResponse({"ok": True, "gmail": gmail})
     if action == "link":
         if not token_set:
             return JSONResponse({"detail": "TELEGRAM_BOT_TOKEN secret မသတ်မှတ်ရသေးပါ"}, status_code=400)

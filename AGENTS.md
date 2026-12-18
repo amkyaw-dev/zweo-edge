@@ -55,6 +55,9 @@ The rebuilt frontend is a Flutter web app in `flutter_app/` (Material 3, dark br
   Bot commands once a webhook is set: `/login <gmail>`, `/register <gmail>`, `/reset <gmail>`, `/id`.
   Local Python reads the same values from a gitignored `.env` (`reset_codes.json` / `settings.json` runtime
   files are gitignored too). Set secrets/webhook via `scripts/set-telegram-secrets.sh` + `scripts/set-telegram-webhook.sh`.
+  Email delivery: secret `GAS_MAIL_URL` (Apps Script Web App) — if set, codes are emailed to the account
+  gmail (`email`/`to`/`gmail`/`recipient` + `code` + `subject` + `body`/`message` JSON fields);
+  the Apps Script must be deployed with "Who has access: Anyone" (otherwise it returns HTTP 401).
 - **Gotchas**: `AppState` is a `ChangeNotifier`; pages that gate on auth must be wrapped in
   `ListenableBuilder(listenable: AppState.instance, ...)` (otherwise IndexedStack keeps the stale
   login-required view after login). Hash routing (`#/admin`, `#/login`...) is what `pages`/`web_util` use.

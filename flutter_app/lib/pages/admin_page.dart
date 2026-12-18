@@ -78,24 +78,50 @@ class _AdminPageState extends State<AdminPage> {
     }
   }
 
-  Future<void> _tgAction(String action) async {
+  Future<void> _tgAction(String action, {String? email}) async {
     setState(() {
       _tgBusy = true;
       _tgMsg = '';
     });
     try {
-      final res = await Api.post('/api/admin/telegram', {'action': action});
+      final res = await Api.post('/api/admin/telegram', {
+        'action': action,
+        if (email != null) 'gmail': email,
+      });
       setState(() {
         if (action == 'link') _tg = {..._tg, 'configured': true, 'chat_id': res['chat_id'], 'source': 'panel'};
         _tgMsg = action == 'link'
             ? 'Telegram ချိတ်ဆက်ပြီးပါပြီ — chat id: ${res['chat_id']}'
-            : 'စမ်းသပ်မက်ဆေ့ချ် ပို့ပြီးပါပြီ';
+            : action == 'mail_test'
+                ? 'Email စမ်းသပ်မက်ဆေ့ချ် ပို့ပြီးပါပြီ — ${res['gmail']}'
+                : 'စမ်းသပ်မက်ဆေ့ချ် ပို့ပြီးပါပြီ';
       });
     } catch (e) {
       setState(() => _tgMsg = '$e');
     } finally {
       if (mounted) setState(() => _tgBusy = false);
     }
+  }
+
+  Future<void> _mailTestDialog() async {
+    final ctl = TextEditingController(text: '');
+    final email = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: ZColors.surface,
+        title: const Text('Email စမ်းသပ်ပို့မည်'),
+        content: TextField(
+          controller: ctl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'Email', hintText: 'name@example.com'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('မလုပ်တော့')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(ctl.text.trim()), child: const Text('ပို့မည်')),
+        ],
+      ),
+    );
+    if (email != null && email.isNotEmpty) _tgAction('mail_test', email: email);
   }
 
   Future<void> _editDialog([Map<String, dynamic>? existing]) async {
@@ -244,6 +270,13 @@ class _AdminPageState extends State<AdminPage> {
                 style: TextStyle(
                     color: configured ? ZColors.brand3 : ZColors.muted, fontSize: 13, height: 1.5),
               ),
+              const SizedBox(height: 4),
+              Text(
+                _tg['mail_set'] == true
+                    ? 'Email ပို့နိုင်သည် (GAS_MAIL_URL ✓)'
+                    : 'Email: GAS_MAIL_URL မထည့်ရသေးပါ',
+                style: const TextStyle(color: ZColors.muted, fontSize: 13),
+              ),
               const SizedBox(height: 14),
               Wrap(
                 spacing: 10,
@@ -259,7 +292,12 @@ class _AdminPageState extends State<AdminPage> {
                   OutlinedButton.icon(
                     onPressed: _tgBusy ? null : () => _tgAction('test'),
                     icon: const Icon(Icons.send, size: 16),
-                    label: const Text('စမ်းသပ်ပို့မည်'),
+                    label: const Text('Telegram စမ်းသပ်မည်'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _tgBusy ? null : _mailTestDialog,
+                    icon: const Icon(Icons.mail_outline, size: 16),
+                    label: const Text('Email စမ်းသပ်မည်'),
                   ),
                 ],
               ),

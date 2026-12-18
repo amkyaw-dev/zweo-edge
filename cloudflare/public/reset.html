@@ -42,7 +42,7 @@
           <button type="button" id="reqBtn" class="outline" onclick="requestCode()"
                   data-en="Get code" data-my="ကုဒ် တောင်းမည်" style="white-space:nowrap">ကုဒ် တောင်းမည်</button>
         </div>
-        <p class="hint" id="codeHint" data-en="The code is sent to Telegram via @Zero_Reset_Bot." data-my="ကုဒ်ကို Telegram @Zero_Reset_Bot မှတဆင့် ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။">ကုဒ်ကို Telegram @Zero_Reset_Bot မှတဆင့် ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။</p>
+        <p class="hint" id="codeHint" data-en="The code is sent to Telegram via @Zero_Reset_Bot." data-my="ကုဒ်ကို Email (သို့) Telegram ကနေ ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။">ကုဒ်ကို Email (သို့) Telegram ကနေ ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။</p>
       </div>
       <div class="field-row">
         <label for="password" data-en="New password" data-my="စကားဝှက် အသစ်">စကားဝှက် အသစ်</label>
@@ -71,7 +71,8 @@
       try {
         const r = await post("/api/reset/request", { gmail });
         msg.className = "msg ok";
-        msg.textContent = "ကုဒ်ကို @" + (r.bot || "Zero_Reset_Bot") + " (Telegram) မှ ပို့ထားပါသည် — " + Math.round((r.ttl || 600) / 60) + " မိနစ်အတွင်း အောက်မှာ ထည့်ပါ။";
+        const where = r.channel === "email" ? (r.to || "your email") + " Email" : "@" + (r.to || r.bot || "Zero_Reset_Bot") + " (Telegram)";
+        msg.textContent = "ကုဒ်ကို " + where + " သို့ ပို့ထားပါသည် — " + Math.round((r.ttl || 600) / 60) + " မိနစ်အတွင်း အောက်မှာ ထည့်ပါ။";
       } catch (e) {
         msg.textContent = e.message;
       } finally {

@@ -56,9 +56,11 @@ class _LoginPageState extends State<LoginPage> {
     });
     try {
       final res = await Api.post('/api/tg/code', {'gmail': gmail, 'purpose': 'login'});
-      final bot = res['bot']?.toString() ?? 'Zero_Reset_Bot';
       final mins = ((res['ttl'] as num?)?.toInt() ?? 600) ~/ 60;
-      setState(() => _tgMsg = 'ကုဒ်ကို @$bot (Telegram) မှ ပို့ထားပါသည် — $mins မိနစ်အတွင်း ထည့်ပါ။');
+      final where = res['channel'] == 'email'
+          ? '${res['to']?.toString() ?? gmail} Email'
+          : '@${res['to']?.toString() ?? res['bot']?.toString() ?? 'Zero_Reset_Bot'} (Telegram)';
+      setState(() => _tgMsg = 'ကုဒ်ကို $where သို့ ပို့ထားပါသည် — $mins မိနစ်အတွင်း ထည့်ပါ။');
     } catch (e) {
       setState(() => _tgMsg = '$e');
     } finally {
@@ -141,7 +143,7 @@ class _LoginPageState extends State<LoginPage> {
                     style: TextStyle(fontWeight: FontWeight.w700, color: ZColors.brand1, fontSize: 16)),
                 const SizedBox(height: 6),
                 const Text(
-                  'ကုဒ်ကို @Zero_Reset_Bot မှ ရယူနိုင်သည်။ Telegram မှာ /login your@gmail.com ပို့၍လည်း ရနိုင်သည်။',
+                  'ကုဒ်ကို သင့် Email (သို့) Telegram @Zero_Reset_Bot ကနေ ပို့ပေးမည်။',
                   style: TextStyle(color: ZColors.muted, fontSize: 12, height: 1.5),
                 ),
                 const SizedBox(height: 12),

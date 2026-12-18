@@ -35,11 +35,13 @@ class _ResetPageState extends State<ResetPage> {
     });
     try {
       final res = await Api.post('/api/reset/request', {'gmail': gmail});
-      final bot = res['bot']?.toString() ?? 'Zero_Reset_Bot';
       final mins = ((res['ttl'] as num?)?.toInt() ?? 600) ~/ 60;
+      final where = res['channel'] == 'email'
+          ? '${res['to']?.toString() ?? gmail} Email'
+          : '@${res['to']?.toString() ?? res['bot']?.toString() ?? 'Zero_Reset_Bot'} (Telegram)';
       setState(() {
         _ok = true;
-        _msg = 'ကုဒ်ကို @$bot (Telegram) မှ ပို့ထားပါသည် — $mins မိနစ်အတွင်း အောက်မှာ ထည့်ပါ။';
+        _msg = 'ကုဒ်ကို $where သို့ ပို့ထားပါသည် — $mins မိနစ်အတွင်း အောက်မှာ ထည့်ပါ။';
       });
     } catch (e) {
       setState(() {
@@ -123,7 +125,7 @@ class _ResetPageState extends State<ResetPage> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'ကုဒ်ကို Telegram @Zero_Reset_Bot မှတဆင့် ပို့ပေးမည်။ (၁၀ မိနစ် သက်တမ်း)',
+                  'ကုဒ်ကို Email (သို့) Telegram ကနေ ပို့ပေးမည်။ (၁၀ မိနစ် သက်တမ်း)',
                   style: TextStyle(color: ZColors.muted, fontSize: 13),
                 ),
                 const SizedBox(height: 16),
