@@ -1,0 +1,64 @@
+{
+  "items": [
+    {
+      "id": "seed-android",
+      "title": "Zero MT — Android",
+      "desc": "Android အဖို့ Text-to-Speech အက်ပ်။",
+      "url": "",
+      "label": "APK ဒေါင်းလုဒ်",
+      "icon": "android",
+      "visible": true,
+      "order": 1
+    },
+    {
+      "id": "seed-desktop",
+      "title": "Zero MT — Desktop",
+      "desc": "Windows / macOS / Linux desktop အက်ပ်။",
+      "url": "",
+      "label": "Installer ဒေါင်းလုဒ်",
+      "icon": "desktop",
+      "visible": true,
+      "order": 2
+    },
+    {
+      "id": "seed-srt-tool",
+      "title": "SRT Reader Tool",
+      "desc": "စာတန်းဖိုင်တွေကနေ voice-over အသံဖန်တီးပါ။",
+      "url": "tts.html",
+      "label": "ဖွင့်မည်",
+      "icon": "srt",
+      "visible": true,
+      "order": 3
+    },
+    {
+      "id": "seed-api-guide",
+      "title": "REST API လမ်းညွှန်",
+      "desc": "ကိုယ်ပိုင် app ကနေ TTS API ကို ခေါ်ပါ။",
+      "url": "files/api-guide.txt",
+      "label": "လမ်းညွှန် (.txt)",
+      "icon": "api",
+      "visible": true,
+      "order": 4
+    },
+    {
+      "id": "seed-voices",
+      "title": "အသံများစာရင်း",
+      "desc": "ရရှိနိုင်တဲ့ မြန်မာအသံများနှင့် parameter များ။",
+      "url": "files/voices.txt",
+      "label": "အသံစာရင်း",
+      "icon": "audio",
+      "visible": true,
+      "order": 5
+    },
+    {
+      "id": "seed-sample-srt",
+      "title": "နမူနာ SRT ဖိုင်",
+      "desc": "SRT tool စမ်းဖို့ နမူနာ စာတန်းဖိုင်။",
+      "url": "files/sample.srt",
+      "label": "sample.srt",
+      "icon": "file",
+      "visible": true,
+      "order": 6
+    }
+  ]
+}
