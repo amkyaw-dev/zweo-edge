@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -16,10 +18,37 @@ class _RegisterPageState extends State<RegisterPage> {
   final _password = TextEditingController();
   final _username = TextEditingController();
   final _code = TextEditingController();
+  final _codeFocus = FocusNode();
+  Timer? _cdTimer;
+  int _cooldownSec = 0;
   bool _busy = false;
   bool _sending = false;
   String _msg = '';
   String _tgMsg = '';
+
+  @override
+  void dispose() {
+    _cdTimer?.cancel();
+    _gmail.dispose();
+    _password.dispose();
+    _code.dispose();
+    _codeFocus.dispose();
+    super.dispose();
+  }
+
+  void _startCooldown(int sec) {
+    _cdTimer?.cancel();
+    setState(() => _cooldownSec = sec);
+    _cdTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      if (_cooldownSec <= 1) {
+        t.cancel();
+        setState(() => _cooldownSec = 0);
+      } else {
+        setState(() => _cooldownSec--);
+      }
+    });
+  }
 
   Future<void> _submit() async {
     final gmail = _gmail.text.trim();
@@ -68,7 +97,12 @@ class _RegisterPageState extends State<RegisterPage> {
           ? '${res['to']?.toString() ?? gmail} Email'
           : '@${res['to']?.toString() ?? res['bot']?.toString() ?? 'Zero_Reset_Bot'} (Telegram)';
       setState(() => _tgMsg = 'ကုဒ်ကို $where သို့ ပို့ထားပါသည် — $mins မိနစ်အတွင်း ထည့်ပါ။');
+      _codeFocus.requestFocus();
     } catch (e) {
+      final m = RegExp(r'(\d+)\s*စက္ကန့်').firstMatch(e.toString());
+      if (m != null) {
+        _startCooldown(int.parse(m.group(1)!));
+      }
       setState(() => _tgMsg = '$e');
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -174,10 +208,11 @@ class _RegisterPageState extends State<RegisterPage> {
                     Expanded(
                       child: TextField(
                         controller: _code,
+                        focusNode: _codeFocus,
                         keyboardType: TextInputType.number,
                         maxLength: 6,
                         decoration: const InputDecoration(
-                          labelText: 'Telegram ကုဒ် (၆ လုံး)',
+                          labelText: 'ကုဒ် (၆ လုံး)',
                           hintText: '123456',
                           counterText: '',
                         ),
@@ -185,11 +220,11 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                     const SizedBox(width: 10),
                     OutlinedButton.icon(
-                      onPressed: _sending ? null : _requestCode,
+                      onPressed: (_sending || _cooldownSec > 0) ? null : _requestCode,
                       icon: _sending
                           ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.send, size: 16),
-                      label: const Text('ကုဒ် တောင်းမည်'),
+                      label: Text(_cooldownSec > 0 ? '… $_cooldownSec' : 'ကုဒ် တောင်းမည်'),
                     ),
                   ],
                 ),
@@ -197,7 +232,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 FilledButton.tonalIcon(
                   onPressed: _busy ? null : _tgRegister,
                   icon: const Icon(Icons.telegram, size: 18),
-                  label: const Text('Telegram ကုဒ်ဖြင့် စာရင်းသွင်းမည်'),
+                  label: const Text('ကုဒ်ဖြင့် စာရင်းသွင်းမည်'),
                 ),
                 const SizedBox(height: 12),
                 if (_tgMsg.isNotEmpty) ZStatus.ok(_tgMsg),

@@ -52,17 +52,17 @@
       <button id="submitBtn" type="submit" onclick="doRegister()" data-en="Create account" data-my="အကောင့်ဖွင့်မည်">အကောင့်ဖွင့်မည်</button>
       <p class="or-divider" data-en="or" data-my="သို့မဟုတ်">သို့မဟုတ်</p>
       <div class="field-row">
-        <label for="code" data-en="Telegram code (6 digits)" data-my="Telegram ကုဒ် (၆ လုံး)">Telegram ကုဒ် (၆ လုံး)</label>
+        <label for="code" data-en="One-time code (6 digits)" data-my="ကုဒ် (၆ လုံး)">ကုဒ် (၆ လုံး)</label>
         <div style="display:flex;gap:8px">
           <input type="text" id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
                  data-my-ph="ကုဒ် ၆ လုံး" data-en-ph="6-digit code" style="flex:1">
           <button type="button" id="tgReqBtn" class="outline" onclick="requestRegisterCode()"
                   data-en="Get code" data-my="ကုဒ် တောင်းမည်" style="white-space:nowrap">ကုဒ် တောင်းမည်</button>
         </div>
-        <p class="hint" data-en="Or send /register your@gmail.com to @Zero_Reset_Bot in Telegram." data-my="ကုဒ်ကို သင့် Email (သို့) Telegram @Zero_Reset_Bot ကနေ ပို့ပေးမည်။">ကုဒ်ကို သင့် Email (သို့) Telegram @Zero_Reset_Bot ကနေ ပို့ပေးမည်။</p>
+        <p class="hint" data-en="We email the 6-digit code to your Gmail (falls back to Telegram)." data-my="ကုဒ်ကို သင့် Gmail (Email) ထဲ ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။">ကုဒ်ကို သင့် Gmail (Email) ထဲ ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။</p>
       </div>
       <button type="button" id="tgBtn" class="secondary" onclick="doTgRegister()"
-              data-en="Create account with Telegram code" data-my="Telegram ကုဒ်ဖြင့် အကောင့်ဖွင့်မည်">Telegram ကုဒ်ဖြင့် အကောင့်ဖွင့်မည်</button>
+              data-en="Create account with one-time code" data-my="ကုဒ်ဖြင့် အကောင့်ဖွင့်မည်">ကုဒ်ဖြင့် အကောင့်ဖွင့်မည်</button>
       <p class="or-divider" data-en="Already have an account?" data-my="အကောင့်ရှိပြီးသားလား?">အကောင့်ရှိပြီးသားလား?</p>
       <p style="text-align:center;font-size:0.9rem"><a href="/login" data-en="Login here" data-my="ဒီမှာ ဝင်ပါ">ဒီမှာ ဝင်ပါ</a></p>
     </article>
@@ -94,6 +94,22 @@
       }
     }
 
+    let cdTimer = null;
+    function startCooldown(btn, sec) {
+      if (cdTimer) clearInterval(cdTimer);
+      let left = sec;
+      btn.disabled = true;
+      cdTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(cdTimer); cdTimer = null;
+          btn.disabled = false; btn.textContent = "ကုဒ် တောင်းမည်";
+        } else {
+          btn.textContent = "… " + left + "s";
+        }
+      }, 1000);
+    }
+
     async function requestRegisterCode() {
       const msg = document.getElementById("msg");
       const btn = document.getElementById("tgReqBtn");
@@ -106,10 +122,15 @@
         msg.className = "msg ok";
         const where = r.channel === "email" ? (r.to || "your email") + " Email" : "@" + (r.to || r.bot || "Zero_Reset_Bot") + " (Telegram)";
         msg.textContent = "ကုဒ်ကို " + where + " သို့ ပို့ထားပါသည် — " + Math.round((r.ttl || 600) / 60) + " မိနစ်အတွင်း ထည့်ပါ။";
+        const codeEl = document.getElementById("code");
+        codeEl.focus(); codeEl.select();
       } catch (e) {
         msg.textContent = e.message;
+        const m = /(\d+)\s*စက္ကန့်/.exec(e.message || "");
+        if (m) startCooldown(btn, parseInt(m[1], 10));
+        else btn.disabled = false;
       } finally {
-        btn.disabled = false; btn.textContent = "ကုဒ် တောင်းမည်";
+        if (!cdTimer) { btn.disabled = false; btn.textContent = "ကုဒ် တောင်းမည်"; }
       }
     }
 
