@@ -1,10 +1,22 @@
 /* Shared app helpers: i18n (MY/EN), auth session, nav */
 const API = String(window.ZEROMT_API || "").replace(/\/$/, "");
 
+let AUTH_TOKEN = localStorage.getItem("zeromt_token") || "";
+function saveToken(token) {
+  AUTH_TOKEN = token || "";
+  if (token) localStorage.setItem("zeromt_token", token);
+  else localStorage.removeItem("zeromt_token");
+}
+function authHeaders(extra) {
+  const h = Object.assign({}, extra);
+  if (AUTH_TOKEN) h.Authorization = "Bearer " + AUTH_TOKEN;
+  return h;
+}
+
 async function post(path, data) {
   const res = await fetch(API + path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(data || {}),
     credentials: "include",
   });
@@ -19,7 +31,7 @@ async function post(path, data) {
 
 async function getMe() {
   try {
-    const res = await fetch(API + "/api/me", { headers: { Accept: "application/json" }, credentials: "include" });
+    const res = await fetch(API + "/api/me", { headers: authHeaders({ Accept: "application/json" }), credentials: "include" });
     return await res.json();
   } catch (e) {
     return { ok: false, error: "offline" };
@@ -88,7 +100,7 @@ const GEAR_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" st
 
 function navHtml(me) {
   const authed = !!me.ok;
-  const LOGO_SVG = '<img src="icons/logo-mark.png?v=25" width="30" height="30" alt="" aria-hidden="true">';
+  const LOGO_SVG = '<img src="icons/logo-mark.png?v=26" width="30" height="30" alt="" aria-hidden="true">';
   const here = location.pathname;
   const my = lang === "my";
   const pages = [
@@ -220,6 +232,7 @@ async function renderNav(keepMenuOpen = false) {
       b.addEventListener("click", async (e) => {
         e.preventDefault();
         await post("/api/logout", {});
+        saveToken("");
         location.href = "index.html";
       })
     );

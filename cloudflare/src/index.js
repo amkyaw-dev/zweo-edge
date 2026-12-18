@@ -192,6 +192,10 @@ function sortItems(items) {
 }
 
 function getSession(req) {
+  // Cross-origin SPA (GitHub Pages) may not be able to store the session cookie
+  // (third-party cookie blocking), so workers.dev also accepts a Bearer token.
+  const auth = req.headers.get("Authorization") || "";
+  if (auth.startsWith("Bearer ")) return auth.slice(7).trim();
   const cookie = (req.headers.get("Cookie") || "").split(";").map((s) => s.trim()).find((s) => s.startsWith("session="));
   return cookie ? cookie.slice("session=".length) : null;
 }
@@ -247,7 +251,7 @@ async function handleApi(request, env, url) {
       return Response.json({ detail: "Gmail သို့မဟုတ် စကားဝှက် မမှန်ပါ" }, { status: 401, headers: cors });
     }
     const token = await createSession({ user: { gmail: stored.gmail, username: stored.username } }, secret);
-    return Response.json({ ok: true }, { headers: { ...cors, "Set-Cookie": sessionCookie(token, secure, 60 * 60 * 24 * 7, sameSite) } });
+    return Response.json({ ok: true, token }, { headers: { ...cors, "Set-Cookie": sessionCookie(token, secure, 60 * 60 * 24 * 7, sameSite) } });
   }
 
   if (path === "/api/reset" && request.method === "POST") {
@@ -270,7 +274,7 @@ async function handleApi(request, env, url) {
     }
     const token = await createSession({ admin: true }, secret);
     return Response.json(
-      { ok: true, admin: true },
+      { ok: true, admin: true, token },
       { headers: { ...cors, "Set-Cookie": sessionCookie(token, secure, 60 * 60 * 24, sameSite) } }
     );
   }
@@ -345,7 +349,7 @@ export default {
         headers: {
           ...corsFor(request, url).headers,
           "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization",
           "Access-Control-Max-Age": "86400",
         },
       });
