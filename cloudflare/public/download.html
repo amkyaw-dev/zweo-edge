@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Download — Zero MT</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <link rel="stylesheet" href="/css/custom.css?v=22">
+  <link rel="stylesheet" href="/css/custom.css?v=23">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#060a13">
-  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=22">
-  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=22">
+  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=23">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=23">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Zero MT">
   <meta name="mobile-web-app-capable" content="yes">
@@ -30,7 +30,7 @@
     <p class="hint center" id="dlError" hidden data-en="Could not load items." data-my="စာရင်း မရယူနိုင်ပါ။">စာရင်း မရယူနိုင်ပါ။</p>
   </main>
   <footer class="site"><span>Zero MT</span></footer>
-  <script src="/js/app.js?v=22"></script>
+  <script src="/js/app.js?v=23"></script>
   <script>
     const DL_ICONS = {
       app: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -114,9 +114,15 @@
       const empty = document.getElementById("dlEmpty");
       const err = document.getElementById("dlError");
       try {
-        const res = await fetch("/api/downloads", { headers: { Accept: "application/json" } });
-        if (!res.ok) throw new Error("http " + res.status);
-        const data = await res.json();
+        let data = null;
+        try {
+          const res = await fetch(API + "/api/downloads", { headers: { Accept: "application/json" } });
+          if (res.ok && (res.headers.get("content-type") || "").includes("json")) data = await res.json();
+        } catch (e) { /* static hosting — try bundled list */ }
+        if (!data) {
+          const local = await fetch("downloads.json", { headers: { Accept: "application/json" } });
+          data = local.ok ? await local.json() : { items: [] };
+        }
         const items = Array.isArray(data.items) ? data.items : [];
         grid.innerHTML = "";
         items.forEach((it) => grid.appendChild(renderCard(it)));

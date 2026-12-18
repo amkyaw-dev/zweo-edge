@@ -1,5 +1,5 @@
 /* Shared app helpers: i18n (MY/EN), auth session, nav */
-const API = "";
+const API = String(window.ZEROMT_API || "").replace(/\/$/, "");
 
 async function post(path, data) {
   const res = await fetch(API + path, {
@@ -87,7 +87,7 @@ const GEAR_SVG = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" st
 
 function navHtml(me) {
   const authed = !!me.ok;
-  const LOGO_SVG = '<img src="/icons/logo-mark.png?v=22" width="30" height="30" alt="" aria-hidden="true">';
+  const LOGO_SVG = '<img src="/icons/logo-mark.png?v=23" width="30" height="30" alt="" aria-hidden="true">';
   const here = location.pathname;
   const my = lang === "my";
   const pages = [
@@ -95,7 +95,11 @@ function navHtml(me) {
     ["/download", "ဒေါင်းလုဒ်", "Download"],
     ["/about", "အကြောင်း", "About"],
   ];
-  const cur = (href) => (here.startsWith(href) ? ' aria-current="page"' : "");
+  const cur = (href) => {
+    const flat = here.replace(/\.html$/, "").replace(/\/index$/, "/");
+    const base = flat.split("/").pop();
+    return flat === href || "/" + base === href ? ' aria-current="page"' : "";
+  };
   const headLinks = pages.map(([href, m, e]) => `<a href="${href}"${cur(href)}>${my ? m : e}</a>`).join("</li><li>");
   const menuLinks = pages.map(([href, m, e]) => `<a class="site-menu-item" href="${href}"${cur(href)}>${my ? m : e}</a>`).join("");
   const userName = authed

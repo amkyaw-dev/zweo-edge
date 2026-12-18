@@ -16,3 +16,6 @@ __pycache__/
 space/
 static_space/
 .DS_Store
+
+# GitHub Pages build output
+dist/

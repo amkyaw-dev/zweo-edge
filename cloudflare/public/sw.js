@@ -1,5 +1,5 @@
 /* Zero MT — service worker (PWA offline shell) */
-const CACHE = "zeromt-v22";
+const CACHE = "zeromt-v23";
 const SHELL = [
   "/",
   "/login",
@@ -9,8 +9,8 @@ const SHELL = [
   "/download",
   "/about",
   "/admin",
-  "/css/custom.css?v=22",
-  "/js/app.js?v=22",
+  "/css/custom.css?v=23",
+  "/js/app.js?v=23",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
