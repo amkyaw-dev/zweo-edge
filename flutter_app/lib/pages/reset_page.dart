@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -15,10 +17,38 @@ class _ResetPageState extends State<ResetPage> {
   final _code = TextEditingController();
   final _password = TextEditingController();
   final _password2 = TextEditingController();
+  final _codeFocus = FocusNode();
+  Timer? _cdTimer;
+  int _cooldownSec = 0;
   bool _busy = false;
   bool _sending = false;
   bool _ok = false;
   String _msg = '';
+
+  @override
+  void dispose() {
+    _cdTimer?.cancel();
+    _gmail.dispose();
+    _code.dispose();
+    _password.dispose();
+    _password2.dispose();
+    _codeFocus.dispose();
+    super.dispose();
+  }
+
+  void _startCooldown(int sec) {
+    _cdTimer?.cancel();
+    setState(() => _cooldownSec = sec);
+    _cdTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      if (_cooldownSec <= 1) {
+        t.cancel();
+        setState(() => _cooldownSec = 0);
+      } else {
+        setState(() => _cooldownSec--);
+      }
+    });
+  }
 
   Future<void> _requestCode() async {
     final gmail = _gmail.text.trim();
@@ -43,7 +73,12 @@ class _ResetPageState extends State<ResetPage> {
         _ok = true;
         _msg = 'ကုဒ်ကို $where သို့ ပို့ထားပါသည် — $mins မိနစ်အတွင်း အောက်မှာ ထည့်ပါ။';
       });
+      _codeFocus.requestFocus();
     } catch (e) {
+      final m = RegExp(r'(\d+)\s*စက္ကန့်').firstMatch(e.toString());
+      if (m != null) {
+        _startCooldown(int.parse(m.group(1)!));
+      }
       setState(() {
         _ok = false;
         _msg = '$e';
@@ -141,6 +176,7 @@ class _ResetPageState extends State<ResetPage> {
                     Expanded(
                       child: TextField(
                         controller: _code,
+                        focusNode: _codeFocus,
                         keyboardType: TextInputType.number,
                         maxLength: 6,
                         decoration: const InputDecoration(
@@ -152,11 +188,11 @@ class _ResetPageState extends State<ResetPage> {
                     ),
                     const SizedBox(width: 10),
                     OutlinedButton.icon(
-                      onPressed: _sending ? null : _requestCode,
+                      onPressed: (_sending || _cooldownSec > 0) ? null : _requestCode,
                       icon: _sending
                           ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.send, size: 16),
-                      label: const Text('ကုဒ် တောင်းမည်'),
+                      label: Text(_cooldownSec > 0 ? '… $_cooldownSec' : 'ကုဒ် တောင်းမည်'),
                     ),
                   ],
                 ),

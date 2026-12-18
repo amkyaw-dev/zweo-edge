@@ -42,7 +42,7 @@
           <button type="button" id="reqBtn" class="outline" onclick="requestCode()"
                   data-en="Get code" data-my="ကုဒ် တောင်းမည်" style="white-space:nowrap">ကုဒ် တောင်းမည်</button>
         </div>
-        <p class="hint" id="codeHint" data-en="The code is sent to Telegram via @Zero_Reset_Bot." data-my="ကုဒ်ကို Email (သို့) Telegram ကနေ ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။">ကုဒ်ကို Email (သို့) Telegram ကနေ ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။</p>
+        <p class="hint" id="codeHint" data-en="We email the 6-digit code to your Gmail (falls back to Telegram)." data-my="ကုဒ်ကို သင့် Gmail (Email) ထဲ ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။">ကုဒ်ကို သင့် Gmail (Email) ထဲ ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။</p>
       </div>
       <div class="field-row">
         <label for="password" data-en="New password" data-my="စကားဝှက် အသစ်">စကားဝှက် အသစ်</label>
@@ -61,22 +61,44 @@
   <footer class="site"><span>Zero MT</span></footer>
   <script src="/js/app.js?v=27"></script>
   <script>
+    let cdTimer = null;
+    function startCooldown(btn, sec) {
+      if (cdTimer) clearInterval(cdTimer);
+      let left = sec;
+      btn.disabled = true;
+      cdTimer = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(cdTimer); cdTimer = null;
+          btn.disabled = false; btn.textContent = "ကုဒ် တောင်းမည်";
+        } else {
+          btn.textContent = "… " + left + "s";
+        }
+      }, 1000);
+    }
+
     async function requestCode() {
       const msg = document.getElementById("msg");
       const btn = document.getElementById("reqBtn");
       const gmail = document.getElementById("gmail").value.trim();
       msg.className = "msg err"; msg.textContent = "";
       if (!gmail) { msg.textContent = "Gmail ထည့်ပါ။"; return; }
+      if (cdTimer) return;
       btn.disabled = true; btn.textContent = "…";
       try {
         const r = await post("/api/reset/request", { gmail });
         msg.className = "msg ok";
         const where = r.channel === "email" ? (r.to || "your email") + " Email" : "@" + (r.to || r.bot || "Zero_Reset_Bot") + " (Telegram)";
         msg.textContent = "ကုဒ်ကို " + where + " သို့ ပို့ထားပါသည် — " + Math.round((r.ttl || 600) / 60) + " မိနစ်အတွင်း အောက်မှာ ထည့်ပါ။";
+        const code = document.getElementById("code");
+        code.focus(); code.select();
       } catch (e) {
         msg.textContent = e.message;
+        const m = /(\d+)\s*စက္ကန့်/.exec(e.message || "");
+        if (m) startCooldown(btn, parseInt(m[1], 10));
+        else btn.disabled = false;
       } finally {
-        btn.disabled = false; btn.textContent = "ကုဒ် တောင်းမည်";
+        if (!cdTimer) { btn.disabled = false; btn.textContent = "ကုဒ် တောင်းမည်"; }
       }
     }
 
