@@ -250,6 +250,12 @@ async def _send_code_email(gmail: str, code: str, title: str) -> dict:
         return {"ok": False, "error": f"GAS HTTP {e.code}"}
     except Exception:
         return {"ok": False, "error": "GAS ချိတ်ဆက်မှု မအောင်မြင်ပါ"}
+    try:
+        parsed = json.loads(text)
+    except Exception:
+        parsed = None
+    if isinstance(parsed, dict) and parsed.get("ok") is False:
+        return {"ok": False, "error": str(parsed.get("error") or "GAS returned an error")}
     if len(text) > 2000 or re.search(r"page not found|script function not found|Error|Exception", text[:500], re.I):
         return {"ok": False, "error": "GAS က error ပြန်ထားသည် (Apps Script ကို Anyone access နဲ့ deploy လုပ်ထားပါ)"}
     return {"ok": True, "status": status}

@@ -284,6 +284,11 @@ async function sendCodeEmail(env, gmail, code, title) {
   }
   const text = await res.text().catch(() => "");
   if (!res.ok) return { ok: false, error: `GAS HTTP ${res.status}` };
+  let data = null;
+  try { data = JSON.parse(text); } catch (e) { /* not JSON */ }
+  if (data && data.ok === false) {
+    return { ok: false, error: String(data.error || "GAS returned an error") };
+  }
   if (text.length > 2000 || /page not found|script function not found|Error|Exception/i.test(text.slice(0, 500))) {
     return { ok: false, error: "GAS က error ပြန်ထားသည် (Apps Script ကို Anyone access နဲ့ deploy လုပ်ထားပါ)" };
   }

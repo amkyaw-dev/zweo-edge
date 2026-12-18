@@ -79,6 +79,8 @@ Telegram မဟုတ်ဘဲ **Email** နဲ့ 6 လုံး ကုဒ် �
 printf '%s' 'https://script.google.com/macros/s/.../exec' | npx wrangler secret put GAS_MAIL_URL --name zero
 ```
 
+**Apps Script ကုဒ်** — `cloudflare/apps-script-email-code.gs` မှာ အပြည့်အစုံ ရေးပေးထားပါတယ်
+(script.google.com မှာ ဖွင့်ထားတဲ့ project ထဲကို paste ပြီး Deploy ▸ Web app လုပ်ရုံပါပဲ)။
 Backend က JSON POST ပို့ပါတယ် — Apps Script `doPost(e)` ထဲမှာ
 `JSON.parse(e.postData.contents)` နဲ့ ဖတ်ပါ (field: `email`/`to`/`gmail`/`recipient`,
 `code`, `subject`, `body`/`message`):
@@ -92,6 +94,9 @@ function doPost(e) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 ```
+
+**Email ပို့ပြီးတဲ့အခါ `{ "ok": true }` ပြန်ရပါမယ်။** `{ "ok": false, "error": "..." }`
+ပြန်ရင် backend က အဲဒီ error ကို ယူပြီး 503 detail မှာ ပြပေးပါတယ်။
 
 **အရေးကြီး — Access setting**: Web app ကို **Deploy → Manage deployments → edit → Who has access:
 "Anyone"** ဆိုပြီး deploy လုပ်ထားပါ။ အခု လက်ရှိ URL က anonymous ကနေ ခေါ်ရင် **HTTP 401** ပြန်ပါတယ်
