@@ -1,10 +1,15 @@
+import asyncio
 import base64
 import hashlib
 import hmac
 import io
 import json
+import os
 import re
+import secrets
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import edge_tts
@@ -117,6 +122,185 @@ def _set_cookie(resp: Response, request: Request, token: str, max_age: int):
         secure=request.url.scheme == "https",
         path="/",
     )
+
+
+# ---------------- reset code system (Telegram @Zero_Reset_Bot) ----------------
+RESET_CODES_FILE = ROOT / "reset_codes.json"
+SETTINGS_FILE = ROOT / "settings.json"
+RESET_CODE = {"ttlSec": 600, "cooldownSec": 60, "maxTries": 5, "digits": 6}
+TG_DEFAULT_BOT = "Zero_Reset_Bot"
+GMAIL_RE = r"[^@\s]+@[^@\s]+\.[^@\s]+"
+
+
+def _load_dotenv():
+    """Minimal .env loader (KEY=VALUE lines); real env vars win."""
+    env_path = ROOT / ".env"
+    if not env_path.exists():
+        return
+    try:
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key and key not in os.environ:
+                os.environ[key] = val
+    except Exception:
+        pass
+
+
+_load_dotenv()
+
+
+def _load_json_file(path: Path, default):
+    if path.exists():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return default
+    return default
+
+
+def _save_json_file(path: Path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _load_reset_codes() -> dict:
+    return _load_json_file(RESET_CODES_FILE, {})
+
+
+def _save_reset_codes(data: dict):
+    _save_json_file(RESET_CODES_FILE, data)
+
+
+def _load_settings() -> dict:
+    return _load_json_file(SETTINGS_FILE, {})
+
+
+def _save_settings(data: dict):
+    _save_json_file(SETTINGS_FILE, data)
+
+
+def _tg_bot_name() -> str:
+    return (os.environ.get("TELEGRAM_BOT_USERNAME", TG_DEFAULT_BOT).lstrip("@") or TG_DEFAULT_BOT)
+
+
+def _tg_chat_id() -> str:
+    env_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if env_id:
+        return env_id
+    return str(_load_settings().get("telegram_chat_id") or "")
+
+
+def _tg_call_sync(method: str, payload: dict | None = None) -> dict:
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        return {"ok": False, "error": "TELEGRAM_BOT_TOKEN secret မသတ်မှတ်ရသေးပါ"}
+    url = f"https://api.telegram.org/bot{token}/{method}"
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"} if data else {})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            res = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        try:
+            res = json.loads(e.read().decode("utf-8"))
+            return {"ok": False, "error": res.get("description") or f"Telegram HTTP {e.code}"}
+        except Exception:
+            return {"ok": False, "error": f"Telegram HTTP {e.code}"}
+    except Exception:
+        return {"ok": False, "error": "Telegram ချိတ်ဆက်မှု မအောင်မြင်ပါ"}
+    if not res.get("ok"):
+        return {"ok": False, "error": res.get("description") or "Telegram error"}
+    return {"ok": True, "result": res.get("result")}
+
+
+async def _tg_call(method: str, payload: dict | None = None) -> dict:
+    return await asyncio.to_thread(_tg_call_sync, method, payload)
+
+
+async def _tg_send(chat_id: str, text: str) -> dict:
+    return await _tg_call("sendMessage", {"chat_id": chat_id, "text": text, "disable_web_page_preview": True})
+
+
+CODE_PURPOSES = {
+    "reset": {"title": "စကားဝှက် ပြန်သတ်ရန် ကုဒ်", "needUser": True},
+    "login": {"title": "ဝင်ရောက်ရန် ကုဒ်", "needUser": True},
+    "register": {"title": "စာရင်းသွင်းရန် ကုဒ်", "needUser": False},
+}
+
+
+def _code_key(purpose: str, gmail: str) -> str:
+    return f"{purpose}:{gmail}"
+
+
+async def _issue_code(gmail: str, purpose: str, chat_override: str | None = None) -> tuple[int, dict]:
+    meta = CODE_PURPOSES.get(purpose)
+    if not meta:
+        return 400, {"detail": "purpose မမှန်ပါ"}
+    users = _load_users()
+    exists = gmail in users
+    if meta["needUser"] and not exists:
+        return 404, {"detail": "ဒီ Gmail နဲ့ အကောင့် မရှိပါ"}
+    if not meta["needUser"] and exists:
+        return 409, {"detail": "ဒီ Gmail နဲ့ အကောင့် ရှိပြီးသားပါ — ဝင်ပါ"}
+    key = _code_key(purpose, gmail)
+    codes = _load_reset_codes()
+    prev = codes.get(key) or {}
+    now = time.time()
+    if prev.get("lastSentAt") and now - prev["lastSentAt"] < RESET_CODE["cooldownSec"]:
+        wait = int(RESET_CODE["cooldownSec"] - (now - prev["lastSentAt"])) + 1
+        return 429, {"detail": f"ကုဒ် ထပ်တောင်းဖို့ {wait} စက္ကန့် စောင့်ပါ"}
+    chat_id = chat_override or _tg_chat_id()
+    if not chat_id:
+        return 503, {"detail": f"Telegram ချိတ်ဆက်မှု မရသေးပါ — Admin Panel မှ @{_tg_bot_name()} ကို ချိတ်ဆက်ပါ"}
+    digits = RESET_CODE["digits"]
+    code = f"{secrets.randbelow(10 ** digits):0{digits}d}"
+    sent = await _tg_send(
+        chat_id,
+        f"Zero MT — {meta['title']}\n\nGmail: {gmail}\nကုဒ်: {code}\nသက်တမ်း: {RESET_CODE['ttlSec'] // 60} မိနစ်\n\n"
+        "ဤကုဒ်ကို Zero MT site (စကားဝှက် ပြန်သတ်ရန် / ဝင်ရန် / စာရင်းသွင်းရန် စာမျက်နှာ) တွင် ထည့်ပါ။ ကိုယ်တိုင် မတောင်းထားပါက လျစ်လျူရှုပါ။",
+    )
+    if not sent.get("ok"):
+        return 502, {"detail": f"Telegram ပို့မအောင်မြင် — {sent.get('error')}"}
+    codes[key] = {
+        "purpose": purpose,
+        "hash": _sha256(code),
+        "expiresAt": now + RESET_CODE["ttlSec"],
+        "lastSentAt": now,
+        "tries": 0,
+    }
+    _save_reset_codes(codes)
+    return 200, {"ok": True, "ttl": RESET_CODE["ttlSec"], "bot": _tg_bot_name(), "purpose": purpose}
+
+
+async def _verify_code(gmail: str, purpose: str, code: str) -> tuple[int, dict]:
+    clean = re.sub(r"\s+", "", str(code or ""))
+    if not re.fullmatch(rf"\d{{{RESET_CODE['digits']}}}", clean):
+        return 400, {"detail": f"ကုဒ် {RESET_CODE['digits']} လုံး ထည့်ပါ"}
+    key = _code_key(purpose, gmail)
+    codes = _load_reset_codes()
+    rec = codes.get(key)
+    now = time.time()
+    if not rec or now > rec.get("expiresAt", 0):
+        if rec:
+            codes.pop(key, None)
+            _save_reset_codes(codes)
+        return 400, {"detail": "ကုဒ် သက်တမ်းကုန်သွားပါ — ကုဒ်အသစ် တောင်းပါ"}
+    if rec.get("tries", 0) >= RESET_CODE["maxTries"]:
+        codes.pop(key, None)
+        _save_reset_codes(codes)
+        return 429, {"detail": "ကုဒ် မှားခြင်း အကြိမ်ပြည့်သွားပါ — ကုဒ်အသစ် တောင်းပါ"}
+    if rec.get("hash") != _sha256(clean):
+        rec["tries"] = rec.get("tries", 0) + 1
+        codes[key] = rec
+        _save_reset_codes(codes)
+        return 400, {"detail": f"ကုဒ် မမှန်ပါ — နောက်ထပ် {RESET_CODE['maxTries'] - rec['tries']} ကြိမ် စမ်းနိုင်ပါသည်"}
+    codes.pop(key, None)
+    _save_reset_codes(codes)
+    return 200, {"ok": True}
 
 
 # ---------------- TTS ----------------
@@ -364,19 +548,187 @@ async def api_login(request: Request):
     return resp
 
 
+@app.post("/api/tg/code")
+async def api_tg_code(request: Request):
+    body = await request.json()
+    gmail = str(body.get("gmail", "")).strip().lower()
+    purpose = str(body.get("purpose", "reset"))
+    if not re.fullmatch(GMAIL_RE, gmail):
+        return JSONResponse({"detail": "Gmail မမှန်ပါ"}, status_code=400)
+    status, payload = await _issue_code(gmail, purpose)
+    return JSONResponse(payload, status_code=status)
+
+
+@app.post("/api/reset/request")
+async def api_reset_request(request: Request):
+    body = await request.json()
+    gmail = str(body.get("gmail", "")).strip().lower()
+    if not re.fullmatch(GMAIL_RE, gmail):
+        return JSONResponse({"detail": "Gmail မမှန်ပါ"}, status_code=400)
+    status, payload = await _issue_code(gmail, "reset")
+    return JSONResponse(payload, status_code=status)
+
+
+@app.post("/api/reset/confirm")
 @app.post("/api/reset")
-async def api_reset(request: Request):
+async def api_reset_confirm(request: Request):
     body = await request.json()
     gmail = str(body.get("gmail", "")).strip().lower()
     password = str(body.get("password", ""))
+    if not re.fullmatch(GMAIL_RE, gmail):
+        return JSONResponse({"detail": "Gmail မမှန်ပါ"}, status_code=400)
+    if len(password) < 6:
+        return JSONResponse({"detail": "စကားဝှက် အနည်းဆုံး ၆ လုံး ရှိရပါမယ်"}, status_code=400)
     users = _load_users()
     if gmail not in users:
         return JSONResponse({"detail": "ဒီ Gmail နဲ့ အကောင့် မရှိပါ"}, status_code=404)
-    if len(password) < 6:
-        return JSONResponse({"detail": "စကားဝှက် အနည်းဆုံး ၆ လုံး ရှိရပါမယ်"}, status_code=400)
+    status, payload = await _verify_code(gmail, "reset", str(body.get("code", "")))
+    if status != 200:
+        return JSONResponse(payload, status_code=status)
     users[gmail]["pwdHash"] = _sha256(password)
     users[gmail]["updatedAt"] = int(time.time() * 1000)
     _save_users(users)
+    return JSONResponse({"ok": True})
+
+
+@app.post("/api/login/tg")
+async def api_login_tg(request: Request):
+    body = await request.json()
+    gmail = str(body.get("gmail", "")).strip().lower()
+    if not re.fullmatch(GMAIL_RE, gmail):
+        return JSONResponse({"detail": "Gmail မမှန်ပါ"}, status_code=400)
+    stored = _load_users().get(gmail)
+    if not stored:
+        return JSONResponse({"detail": "ဒီ Gmail နဲ့ အကောင့် မရှိပါ"}, status_code=404)
+    status, payload = await _verify_code(gmail, "login", str(body.get("code", "")))
+    if status != 200:
+        return JSONResponse(payload, status_code=status)
+    token = _make_session({"user": {"gmail": stored["gmail"], "username": stored["username"]}})
+    resp = JSONResponse({
+        "ok": True, "token": token,
+        "user": {"gmail": stored["gmail"], "username": stored["username"]},
+    })
+    _set_cookie(resp, request, token, 60 * 60 * 24 * 7)
+    return resp
+
+
+@app.post("/api/register/tg")
+async def api_register_tg(request: Request):
+    body = await request.json()
+    gmail = str(body.get("gmail", "")).strip().lower()
+    password = str(body.get("password", ""))
+    username = str(body.get("username", "")).strip()
+    if not re.fullmatch(GMAIL_RE, gmail):
+        return JSONResponse({"detail": "Gmail မမှန်ပါ"}, status_code=400)
+    if len(password) < 6:
+        return JSONResponse({"detail": "စကားဝှက် အနည်းဆုံး ၆ လုံး ရှိရပါမယ်"}, status_code=400)
+    users = _load_users()
+    if gmail in users:
+        return JSONResponse({"detail": "ဒီ Gmail နဲ့ အကောင့် ရှိပြီးသားပါ"}, status_code=409)
+    status, payload = await _verify_code(gmail, "register", str(body.get("code", "")))
+    if status != 200:
+        return JSONResponse(payload, status_code=status)
+    now = int(time.time() * 1000)
+    users[gmail] = {
+        "gmail": gmail,
+        "username": username or gmail.split("@")[0],
+        "pwdHash": _sha256(password),
+        "createdAt": now,
+        "updatedAt": now,
+    }
+    _save_users(users)
+    token = _make_session({"user": {"gmail": gmail, "username": users[gmail]["username"]}})
+    resp = JSONResponse({
+        "ok": True, "token": token,
+        "user": {"gmail": gmail, "username": users[gmail]["username"]},
+    })
+    _set_cookie(resp, request, token, 60 * 60 * 24 * 7)
+    return resp
+
+
+@app.post("/api/admin/telegram")
+async def api_admin_telegram(request: Request):
+    s = _current(request)
+    if not s or not s.get("admin"):
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    body = await request.json()
+    action = str(body.get("action", "status"))
+    bot = _tg_bot_name()
+    token_set = bool(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
+    env_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if action == "status":
+        saved = str(_load_settings().get("telegram_chat_id") or "")
+        chat_id = env_chat or saved
+        return JSONResponse({
+            "ok": True, "token_set": token_set, "bot": bot, "chat_id": chat_id,
+            "configured": bool(chat_id), "source": "secret" if env_chat else ("panel" if saved else ""),
+        })
+    if action == "link":
+        if not token_set:
+            return JSONResponse({"detail": "TELEGRAM_BOT_TOKEN secret မသတ်မှတ်ရသေးပါ"}, status_code=400)
+        r = await _tg_call("getUpdates", {"limit": 10, "timeout": 0})
+        if not r.get("ok"):
+            err = str(r.get("error") or "")
+            if "webhook" in err.lower():
+                return JSONResponse({"detail": f"Webhook သတ်မှတ်ထားသည် — @{bot} မှ /id ပို့ပြီး chat id ကို TELEGRAM_CHAT_ID secret မှာ ထည့်ပါ"}, status_code=400)
+            return JSONResponse({"detail": f"Telegram: {err}"}, status_code=502)
+        updates = r.get("result") or []
+        chat_id = ""
+        for u in updates:
+            m = u.get("message") or u.get("edited_message") or u.get("channel_post") or {}
+            if (m.get("chat") or {}).get("id"):
+                chat_id = str(m["chat"]["id"])
+        if not chat_id:
+            return JSONResponse({"detail": f"Telegram မှာ @{bot} ကို /start ပို့ပြီး ပြန်စမ်းပါ"}, status_code=400)
+        settings = _load_settings()
+        settings["telegram_chat_id"] = chat_id
+        _save_settings(settings)
+        return JSONResponse({"ok": True, "chat_id": chat_id, "bot": bot})
+    if action == "test":
+        chat_id = _tg_chat_id()
+        if not chat_id:
+            return JSONResponse({"detail": f"Telegram မချိတ်ဆက်ရသေးပါ — @{bot} ကို /start ပို့ပြီး ချိတ်ဆက်ပါ"}, status_code=400)
+        r = await _tg_send(chat_id, "Zero MT — Telegram ချိတ်ဆက်မှု စမ်းသပ်ချက် အောင်မြင်သည်။")
+        if not r.get("ok"):
+            return JSONResponse({"detail": f"Telegram ပို့မအောင်မြင် — {r.get('error')}"}, status_code=502)
+        return JSONResponse({"ok": True, "chat_id": chat_id})
+    if action == "unlink":
+        if not env_chat:
+            settings = _load_settings()
+            settings.pop("telegram_chat_id", None)
+            _save_settings(settings)
+        return JSONResponse({"ok": True, "configured": bool(env_chat)})
+    return JSONResponse({"detail": "unknown action"}, status_code=400)
+
+
+@app.post("/api/telegram/webhook")
+async def api_telegram_webhook(request: Request):
+    wh = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+    if wh and request.headers.get("X-Telegram-Bot-Api-Secret-Token") != wh:
+        return JSONResponse({"ok": False}, status_code=401)
+    update = await request.json()
+    msg = update.get("message") or update.get("edited_message") or update.get("channel_post") or {}
+    chat_id = (msg.get("chat") or {}).get("id")
+    text = str(msg.get("text") or "").strip()
+    if chat_id:
+        cid = str(chat_id)
+        if text == "/id":
+            await _tg_send(cid, f"chat id: {cid}")
+        elif re.match(r"^/(reset|login|register)(@\S+)?\b", text, flags=re.I):
+            cmd = re.match(r"^/(reset|login|register)", text, flags=re.I).group(1).lower()
+            gmail = re.sub(r"^/[a-z]+(@\S+)?\s*", "", text, flags=re.I).strip().lower()
+            if not gmail or not re.fullmatch(GMAIL_RE, gmail):
+                await _tg_send(cid, f"အသုံးပြုပုံ: /{cmd} your@gmail.com")
+            else:
+                status, payload = await _issue_code(gmail, cmd, cid)
+                if status != 200:
+                    await _tg_send(cid, f"မအောင်မြင် — {payload.get('detail')}")
+        elif text.startswith("/start") or text.startswith("/help"):
+            await _tg_send(
+                cid,
+                "Zero MT Reset Bot\n\n/login <gmail> — ဝင်ရောက်ရန် ကုဒ်\n/register <gmail> — စာရင်းသွင်းရန် ကုဒ်\n"
+                "/reset <gmail> — စကားဝှက် ပြန်သတ်ရန် ကုဒ်\n/id — သင့် chat id\n\nကုဒ်ကို Zero MT site မှာ ထည့်ပါ။",
+            )
     return JSONResponse({"ok": True})
 
 

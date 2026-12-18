@@ -20,6 +20,9 @@ class _AdminPageState extends State<AdminPage> {
 
   List<Map<String, dynamic>> _users = [];
   List<Map<String, dynamic>> _dl = [];
+  Map<String, dynamic> _tg = {};
+  bool _tgBusy = false;
+  String _tgMsg = '';
   bool _loading = false;
 
   Future<void> _login() async {
@@ -47,9 +50,11 @@ class _AdminPageState extends State<AdminPage> {
     try {
       final u = await Api.post('/api/admin/users');
       final d = await Api.post('/api/admin/downloads', {'action': 'list'});
+      final tg = await Api.post('/api/admin/telegram', {'action': 'status'});
       setState(() {
         _users = (u['users'] as List? ?? []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
         _dl = (d['items'] as List? ?? []).whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+        _tg = tg;
       });
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
@@ -70,6 +75,26 @@ class _AdminPageState extends State<AdminPage> {
       });
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _tgAction(String action) async {
+    setState(() {
+      _tgBusy = true;
+      _tgMsg = '';
+    });
+    try {
+      final res = await Api.post('/api/admin/telegram', {'action': action});
+      setState(() {
+        if (action == 'link') _tg = {..._tg, 'configured': true, 'chat_id': res['chat_id'], 'source': 'panel'};
+        _tgMsg = action == 'link'
+            ? 'Telegram ချိတ်ဆက်ပြီးပါပြီ — chat id: ${res['chat_id']}'
+            : 'စမ်းသပ်မက်ဆေ့ချ် ပို့ပြီးပါပြီ';
+      });
+    } catch (e) {
+      setState(() => _tgMsg = '$e');
+    } finally {
+      if (mounted) setState(() => _tgBusy = false);
     }
   }
 
@@ -170,11 +195,11 @@ class _AdminPageState extends State<AdminPage> {
 
   Widget _panel() {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Column(
         children: [
           const TabBar(
-            tabs: [Tab(text: 'အသုံးပြုသူများ'), Tab(text: 'ဒေါင်းလုဒ်စာရင်း')],
+            tabs: [Tab(text: 'အသုံးပြုသူများ'), Tab(text: 'ဒေါင်းလုဒ်စာရင်း'), Tab(text: 'Telegram')],
             labelColor: ZColors.brand1,
             unselectedLabelColor: ZColors.muted,
             indicatorColor: ZColors.brand1,
@@ -186,11 +211,73 @@ class _AdminPageState extends State<AdminPage> {
                     children: [
                       _usersView(),
                       _downloadsView(),
+                      _telegramView(),
                     ],
                   ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _telegramView() {
+    final bot = _tg['bot']?.toString() ?? 'Zero_Reset_Bot';
+    final tokenSet = _tg['token_set'] == true;
+    final configured = _tg['configured'] == true;
+    final chatId = _tg['chat_id']?.toString() ?? '';
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        ZCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Reset Code Bot — @$bot',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              const SizedBox(height: 8),
+              Text(
+                !tokenSet
+                    ? 'Secret မထည့်ရသေးပါ — Cloudflare မှာ TELEGRAM_BOT_TOKEN secret ထည့်ပါ။'
+                    : !configured
+                        ? 'Bot ချိတ်ဆက်မထားပါ — Telegram မှာ @$bot ကို /start ပို့ပြီး 「ချိတ်ဆက်မည်」 နှိပ်ပါ။'
+                        : 'ချိတ်ဆက်ထားသည် — chat id: $chatId${_tg['source'] == 'secret' ? ' (secret)' : ''}',
+                style: TextStyle(
+                    color: configured ? ZColors.brand3 : ZColors.muted, fontSize: 13, height: 1.5),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _tgBusy ? null : () => _tgAction('link'),
+                    icon: _tgBusy
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.link, size: 18),
+                    label: const Text('Telegram ချိတ်ဆက်မည်'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _tgBusy ? null : () => _tgAction('test'),
+                    icon: const Icon(Icons.send, size: 16),
+                    label: const Text('စမ်းသပ်ပို့မည်'),
+                  ),
+                ],
+              ),
+              if (_tgMsg.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _tgMsg.startsWith('Telegram ချိတ်ဆက်ပြီးပါပြီ') || _tgMsg.startsWith('စမ်းသပ်')
+                    ? ZStatus.ok(_tgMsg)
+                    : ZStatus.err(_tgMsg),
+              ],
+              const SizedBox(height: 12),
+              const Text(
+                'စကားဝှက် ပြန်သတ်ရန် ကုဒ်များကို ဤ bot မှတဆင့် ပို့ပေးမည်။ Reset page မှာ gmail ထည့်ပြီး 「ကုဒ် တောင်းမည်」 ကို နှိပ်ပါ။',
+                style: TextStyle(color: ZColors.muted, fontSize: 12, height: 1.5),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

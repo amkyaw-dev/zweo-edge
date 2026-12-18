@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../state.dart';
+import '../theme.dart';
 import '../widgets/widgets.dart';
 
 class LoginPage extends StatefulWidget {
@@ -13,8 +14,11 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _gmail = TextEditingController();
   final _password = TextEditingController();
+  final _code = TextEditingController();
   bool _busy = false;
+  bool _sending = false;
   String _msg = '';
+  String _tgMsg = '';
 
   Future<void> _submit() async {
     final gmail = _gmail.text.trim();
@@ -35,6 +39,50 @@ class _LoginPageState extends State<LoginPage> {
       }
     } catch (e) {
       setState(() => _msg = 'မအောင်မြင် — $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _requestCode() async {
+    final gmail = _gmail.text.trim();
+    if (gmail.isEmpty) {
+      setState(() => _tgMsg = 'Gmail ထည့်ပါ။');
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _tgMsg = '';
+    });
+    try {
+      final res = await Api.post('/api/tg/code', {'gmail': gmail, 'purpose': 'login'});
+      final bot = res['bot']?.toString() ?? 'Zero_Reset_Bot';
+      final mins = ((res['ttl'] as num?)?.toInt() ?? 600) ~/ 60;
+      setState(() => _tgMsg = 'ကုဒ်ကို @$bot (Telegram) မှ ပို့ထားပါသည် — $mins မိနစ်အတွင်း ထည့်ပါ။');
+    } catch (e) {
+      setState(() => _tgMsg = '$e');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _tgLogin() async {
+    final gmail = _gmail.text.trim();
+    final code = _code.text.replaceAll(RegExp(r'\s+'), '');
+    if (gmail.isEmpty || !RegExp(r'^\d{6}$').hasMatch(code)) {
+      setState(() => _tgMsg = 'Gmail နှင့် ၆ လုံးကုဒ် ထည့်ပါ။');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _tgMsg = '';
+    });
+    try {
+      final res = await Api.post('/api/login/tg', {'gmail': gmail, 'code': code});
+      await AppState.instance.afterLogin(res['token']?.toString());
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      setState(() => _tgMsg = '$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -77,6 +125,59 @@ class _LoginPageState extends State<LoginPage> {
                   onPressed: () => Navigator.of(context).pushNamed('/register'),
                   child: const Text('အကောင့်မရှိသေးဘူးလား — စာရင်းသွင်းမည်'),
                 ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pushNamed('/reset'),
+                  child: const Text('စကားဝှက် မေ့နေပါသလား — ပြန်သတ်မည်'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          ZCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Telegram Bot ဖြင့် ဝင်မည်',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: ZColors.brand1, fontSize: 16)),
+                const SizedBox(height: 6),
+                const Text(
+                  'ကုဒ်ကို @Zero_Reset_Bot မှ ရယူနိုင်သည်။ Telegram မှာ /login your@gmail.com ပို့၍လည်း ရနိုင်သည်။',
+                  style: TextStyle(color: ZColors.muted, fontSize: 12, height: 1.5),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _code,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        decoration: const InputDecoration(
+                          labelText: 'Telegram ကုဒ် (၆ လုံး)',
+                          hintText: '123456',
+                          counterText: '',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    OutlinedButton.icon(
+                      onPressed: _sending ? null : _requestCode,
+                      icon: _sending
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.send, size: 16),
+                      label: const Text('ကုဒ် တောင်းမည်'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                FilledButton.tonalIcon(
+                  onPressed: _busy ? null : _tgLogin,
+                  icon: const Icon(Icons.telegram, size: 18),
+                  label: const Text('Telegram ကုဒ်ဖြင့် ဝင်မည်'),
+                ),
+                const SizedBox(height: 12),
+                if (_tgMsg.isNotEmpty) ZStatus.ok(_tgMsg),
               ],
             ),
           ),

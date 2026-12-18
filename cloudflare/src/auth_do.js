@@ -47,6 +47,16 @@ export class AuthDO {
       if (op === "downloads") {
         return Response.json(this.sortedItems(await this.loadItems()));
       }
+      if (op === "setting") {
+        const settings = (await this.state.storage.get("settings")) || {};
+        const key = url.searchParams.get("key") || "";
+        return Response.json({ value: settings[key] ?? null });
+      }
+      if (op === "reset_code") {
+        const gmail = (url.searchParams.get("gmail") || "").toLowerCase();
+        const codes = (await this.state.storage.get("reset_codes")) || {};
+        return Response.json(codes[gmail] || null);
+      }
       return Response.json({ error: "unknown op" }, { status: 400 });
     }
 
@@ -66,6 +76,33 @@ export class AuthDO {
         users[gmail].pwdHash = body.pwdHash;
         users[gmail].updatedAt = Date.now();
         await this.state.storage.put("users", users);
+        return Response.json({ ok: true });
+      }
+
+      if (op === "setting_set") {
+        const key = String(body.key || "");
+        if (!key) return Response.json({ error: "key required" }, { status: 400 });
+        const settings = (await this.state.storage.get("settings")) || {};
+        if (body.value === null || body.value === undefined || body.value === "") delete settings[key];
+        else settings[key] = body.value;
+        await this.state.storage.put("settings", settings);
+        return Response.json({ ok: true });
+      }
+
+      if (op === "reset_code_set") {
+        const gmail = String(body.gmail || "").toLowerCase();
+        if (!gmail || !body.record) return Response.json({ error: "gmail and record required" }, { status: 400 });
+        const codes = (await this.state.storage.get("reset_codes")) || {};
+        codes[gmail] = body.record;
+        await this.state.storage.put("reset_codes", codes);
+        return Response.json({ ok: true });
+      }
+
+      if (op === "reset_code_del") {
+        const gmail = String(body.gmail || "").toLowerCase();
+        const codes = (await this.state.storage.get("reset_codes")) || {};
+        delete codes[gmail];
+        await this.state.storage.put("reset_codes", codes);
         return Response.json({ ok: true });
       }
 

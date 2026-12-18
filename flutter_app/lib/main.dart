@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'pages/admin_page.dart';
 import 'pages/login_page.dart';
 import 'pages/register_page.dart';
+import 'pages/reset_page.dart';
 import 'pages/shell.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -31,6 +32,7 @@ class ZeroMtApp extends StatelessWidget {
         '/': (_) => const AppShell(),
         '/login': (_) => const LoginPage(),
         '/register': (_) => const RegisterPage(),
+        '/reset': (_) => const ResetPage(),
         '/admin': (_) => const AdminPage(),
       },
     );

@@ -46,8 +46,15 @@ The rebuilt frontend is a Flutter web app in `flutter_app/` (Material 3, dark br
   `register_page.dart`, `login_page.dart`, `admin_page.dart` (secret + admin gmail/password ->
   `/api/admin/check`, users + downloads tabs).
 - **Endpoints used**: `POST /tts` (MP3 bytes), `POST /tts-srt-wav` (single merged WAV, up to 800 cues —
-  the Python backend does not need the Worker's 40-cue split), `/api/login|register|me|logout|reset`,
-  `/api/downloads`, `/api/admin/*`.
+  the Python backend does not need the Worker's 40-cue split), `/api/login|register|me|logout`,
+  `/api/tg/code` + `/api/login/tg` + `/api/register/tg` (Telegram 6-digit OTP),
+  `/api/reset/request` + `/api/reset/confirm`, `/api/downloads`, `/api/admin/*`, `/api/admin/telegram`, `/api/telegram/webhook`.
+- **Reset code / Telegram bot**: 6-digit codes (10 min TTL, 5 tries, 60 s cooldown) are delivered via
+  `@Zero_Reset_Bot`. Secrets: `TELEGRAM_BOT_TOKEN` (required), `TELEGRAM_CHAT_ID` (optional; else Admin
+  Panel "Telegram ချိတ်ဆက်မည်" discovers it from getUpdates), `TELEGRAM_WEBHOOK_SECRET` (optional).
+  Bot commands once a webhook is set: `/login <gmail>`, `/register <gmail>`, `/reset <gmail>`, `/id`.
+  Local Python reads the same values from a gitignored `.env` (`reset_codes.json` / `settings.json` runtime
+  files are gitignored too). Set secrets/webhook via `scripts/set-telegram-secrets.sh` + `scripts/set-telegram-webhook.sh`.
 - **Gotchas**: `AppState` is a `ChangeNotifier`; pages that gate on auth must be wrapped in
   `ListenableBuilder(listenable: AppState.instance, ...)` (otherwise IndexedStack keeps the stale
   login-required view after login). Hash routing (`#/admin`, `#/login`...) is what `pages`/`web_util` use.

@@ -35,6 +35,16 @@
                data-my-ph="သင့် Gmail ထည့်ပါ" data-en-ph="Enter your Gmail">
       </div>
       <div class="field-row">
+        <label for="code" data-en="Reset code (6 digits)" data-my="Reset ကုဒ် (၆ လုံး)">Reset ကုဒ် (၆ လုံး)</label>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" pattern="[0-9]{6}"
+                 data-my-ph="ကုဒ် ၆ လုံး" data-en-ph="6-digit code" style="flex:1">
+          <button type="button" id="reqBtn" class="outline" onclick="requestCode()"
+                  data-en="Get code" data-my="ကုဒ် တောင်းမည်" style="white-space:nowrap">ကုဒ် တောင်းမည်</button>
+        </div>
+        <p class="hint" id="codeHint" data-en="The code is sent to Telegram via @Zero_Reset_Bot." data-my="ကုဒ်ကို Telegram @Zero_Reset_Bot မှတဆင့် ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။">ကုဒ်ကို Telegram @Zero_Reset_Bot မှတဆင့် ပို့ပေးမည် (၁၀ မိနစ် သက်တမ်း)။</p>
+      </div>
+      <div class="field-row">
         <label for="password" data-en="New password" data-my="စကားဝှက် အသစ်">စကားဝှက် အသစ်</label>
         <input type="password" id="password" required autocomplete="new-password" minlength="6"
                data-my-ph="အနည်းဆုံး ၆ လုံး" data-en-ph="At least 6 characters">
@@ -51,26 +61,46 @@
   <footer class="site"><span>Zero MT</span></footer>
   <script src="/js/app.js?v=27"></script>
   <script>
+    async function requestCode() {
+      const msg = document.getElementById("msg");
+      const btn = document.getElementById("reqBtn");
+      const gmail = document.getElementById("gmail").value.trim();
+      msg.className = "msg err"; msg.textContent = "";
+      if (!gmail) { msg.textContent = "Gmail ထည့်ပါ။"; return; }
+      btn.disabled = true; btn.textContent = "…";
+      try {
+        const r = await post("/api/reset/request", { gmail });
+        msg.className = "msg ok";
+        msg.textContent = "ကုဒ်ကို @" + (r.bot || "Zero_Reset_Bot") + " (Telegram) မှ ပို့ထားပါသည် — " + Math.round((r.ttl || 600) / 60) + " မိနစ်အတွင်း အောက်မှာ ထည့်ပါ။";
+      } catch (e) {
+        msg.textContent = e.message;
+      } finally {
+        btn.disabled = false; btn.textContent = "ကုဒ် တောင်းမည်";
+      }
+    }
+
     async function doReset() {
       const msg = document.getElementById("msg");
       const btn = document.getElementById("submitBtn");
       msg.className = "msg err"; msg.textContent = "";
       const gmail = document.getElementById("gmail").value.trim();
+      const code = document.getElementById("code").value.replace(/\s+/g, "");
       const password = document.getElementById("password").value;
       const password2 = document.getElementById("password2").value;
-      if (!gmail || !password) { msg.textContent = "Gmail နဲ့ စကားဝှက် ထည့်ပါ။"; return; }
+      if (!gmail || !code || !password) { msg.textContent = "Gmail၊ ကုဒ်နဲ့ စကားဝှက် အကုန်ထည့်ပါ။"; return; }
+      if (!/^[0-9]{6}$/.test(code)) { msg.textContent = "ကုဒ်က ၆ လုံး ဂဏန်း ဖြစ်ရပါမယ်။"; return; }
       if (password.length < 6) { msg.textContent = "စကားဝှက် အနည်းဆုံး ၆ လုံး ရှိရပါမယ်။"; return; }
       if (password !== password2) { msg.textContent = "စကားဝှက် နှစ်ခု မတူပါ။"; return; }
       btn.disabled = true; btn.textContent = "…";
       try {
-        await post("/api/reset", { gmail, password });
+        await post("/api/reset/confirm", { gmail, code, password });
         msg.className = "msg ok";
-        msg.textContent = "စကားဝှက် ပြောင်းပြီးပါပြီ  ဝင်လို့ရပါပြီ။";
+        msg.textContent = "စကားဝှက် ပြောင်းပြီးပါပြီ — ဝင်လို့ရပါပြီ။";
         setTimeout(() => { location.href = "/login"; }, 1100);
       } catch (e) {
         msg.textContent = e.message;
       } finally {
-        btn.disabled = false;
+        btn.disabled = false; btn.textContent = "ပြန်သတ်မည်";
       }
     }
   </script>

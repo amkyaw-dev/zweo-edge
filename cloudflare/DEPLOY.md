@@ -42,6 +42,34 @@ npx wrangler secret put AUTH_SECRET
 ```
 (မထည့်လည်း default secret တစ်ခု ရှိပြီး အလုပ်လုပ်ပါတယ်)
 
+### Reset Code / Telegram Bot (@Zero_Reset_Bot)
+
+Password reset (reset code), Telegram code login နဲ့ Telegram code register တို့အတွက်
+6 လုံး ကုဒ်တွေကို Telegram bot ကနေ ပို့ပေးပါတယ်။ Secrets ၂ ခု ထည့်ရပါမယ်:
+
+```bash
+cd cloudflare
+printf '%s' '<BOT_TOKEN>' | npx wrangler secret put TELEGRAM_BOT_TOKEN --name zero
+printf '%s' '<YOUR_TELEGRAM_CHAT_ID>' | npx wrangler secret put TELEGRAM_CHAT_ID --name zero
+```
+
+- `TELEGRAM_BOT_TOKEN` — bot token (မထည့်ရင် `/api/tg/code`, `/api/reset/request` က 503 ပြန်မယ်)
+- `TELEGRAM_CHAT_ID` — (optional) admin chat id။ မထည့်ရင် Admin Panel ရဲ့
+  Reset Code Bot card မှာ "Telegram ချိတ်ဆက်မည်" နှိပ်ပြီး bot ကို `/start`
+  ပို့ထားတဲ့ chat ကို ချိတ်ဆက်နိုင်ပါတယ် (getUpdates ကနေ ရှာဖွေပေးတယ်)
+- `TELEGRAM_WEBHOOK_SECRET` — (optional) `/api/telegram/webhook` ရဲ့ header secret
+
+Bot ရဲ့ self-service command တွေ (`/login <gmail>`, `/register <gmail>`,
+`/reset <gmail>` — code ကို ဖို့ထားတဲ့ chat ထဲ တိုက်ရိုက် reply ပေးတယ်) ကို သုံးဖို့
+webhook သတ်မှတ်ပေးပါ:
+
+```bash
+curl -s -X POST "https://api.telegram.org/bot<BOT_TOKEN>/setWebhook"   --data-urlencode "url=https://zero.amkyaw-dev.workers.dev/api/telegram/webhook"   --data-urlencode 'allowed_updates=["message"]'
+```
+
+`scripts/set-telegram-secrets.sh` နဲ့ `scripts/set-telegram-webhook.sh` ကလည်း
+အလိုအလျောက် လုပ်ပေးပါတယ်။
+
 ## Admin (User မမြင်ရ / Admin Menu ကနေသာ)
 
 `/admin` page မှာ မေးခွန်း «အချစ်ဆုံးသူနာမည် ဘာလည်း» ကို ဖြေပြီး
@@ -56,13 +84,19 @@ Admin credentials က `src/auth.js` (နဲ့ Python အတွက် `app.py`) 
 
 ## API
 
-- `POST /api/register` — `{"username","gmail","password"}`
+- `POST /api/register` — `{"username","gmail","password"}` (password only)
 - `POST /api/login` — `{"gmail","password"}` → session cookie
+- `POST /api/tg/code` — `{"gmail","purpose":"login|register|reset"}` → Telegram ကုဒ် ပို့ပေးမယ်
+- `POST /api/login/tg` — `{"gmail","code"}` → Telegram code login → session cookie
+- `POST /api/register/tg` — `{"gmail","code","username","password"}` → Telegram code register
+- `POST /api/reset/request` — `{"gmail"}` → reset code ကို Telegram မှာ ပို့ပေးမယ်
+- `POST /api/reset/confirm` (alias `/api/reset`) — `{"gmail","code","password"}` → code နဲ့ password ပြောင်းမယ်
 - `POST /api/logout`
-- `POST /api/reset` — `{"gmail","password"}`
 - `GET /api/me` — `{"ok","user","admin"}`
 - `POST /api/admin/check` — `{"secret","gmail","password"}`
 - `POST /api/admin/users` — (admin cookie) → `{"users":[...]}` (pwdHash မပါ)
+- `POST /api/admin/telegram` — (admin cookie) `{"action":"status|link|test|unlink"}` — reset bot ချိတ်ဆက်မှု
+- `POST /api/telegram/webhook` — Telegram bot updates (login/register/reset command များ)
 - `POST /tts` — `{"text","voice","rate","pitch","volume"}` → MP3
 - `POST /tts-srt` — `{"srt_text","voice","rate","pitch","volume"}` → `{count, cues:[...]}`
 - `GET /health`

@@ -220,6 +220,147 @@ function sortItems(items) {
   return [...(Array.isArray(items) ? items : [])].sort((a, b) => (a.order || 0) - (b.order || 0));
 }
 
+// ---------------- reset code system (Telegram @Zero_Reset_Bot) ----------------
+const RESET_CODE = { ttlSec: 600, cooldownSec: 60, maxTries: 5, digits: 6 };
+const TG_DEFAULT_BOT = "Zero_Reset_Bot";
+
+function tgToken(env) {
+  return String(env.TELEGRAM_BOT_TOKEN || "").trim();
+}
+
+function tgBotName(env) {
+  return String(env.TELEGRAM_BOT_USERNAME || TG_DEFAULT_BOT).replace(/^@/, "") || TG_DEFAULT_BOT;
+}
+
+async function tgCall(env, method, payload) {
+  const token = tgToken(env);
+  if (!token) return { ok: false, error: "TELEGRAM_BOT_TOKEN secret မသတ်မှတ်ရသေးပါ" };
+  let res;
+  try {
+    res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: payload ? "POST" : "GET",
+      headers: payload ? { "Content-Type": "application/json" } : undefined,
+      body: payload ? JSON.stringify(payload) : undefined,
+    });
+  } catch (e) {
+    return { ok: false, error: "Telegram ချိတ်ဆက်မှု မအောင်မြင်ပါ" };
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!data.ok) return { ok: false, error: data.description || "Telegram error" };
+  return { ok: true, result: data.result };
+}
+
+function tgSend(env, chatId, text) {
+  return tgCall(env, "sendMessage", { chat_id: chatId, text, disable_web_page_preview: true });
+}
+
+async function doSetting(env, key) {
+  const res = await doStub(env).fetch(`https://internal/get?op=setting&key=${encodeURIComponent(key)}`);
+  const data = await res.json().catch(() => ({}));
+  return data && data.value ? String(data.value) : "";
+}
+
+function doSettingSet(env, key, value) {
+  return doItemsPost(env, "setting_set", { key, value });
+}
+
+async function tgChatId(env) {
+  const envId = String(env.TELEGRAM_CHAT_ID || "").trim();
+  if (envId) return envId;
+  return (await doSetting(env, "telegram_chat_id")) || "";
+}
+
+async function doResetGet(env, gmail) {
+  const res = await doStub(env).fetch(`https://internal/get?op=reset_code&gmail=${encodeURIComponent(gmail)}`);
+  return res.json().catch(() => null);
+}
+
+function doResetSet(env, gmail, record) {
+  return doItemsPost(env, "reset_code_set", { gmail, record });
+}
+
+function doResetDel(env, gmail) {
+  return doItemsPost(env, "reset_code_del", { gmail });
+}
+
+function newResetCode() {
+  const digits = RESET_CODE.digits;
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(arr[0] % 10 ** digits).padStart(digits, "0");
+}
+
+const GMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+const CODE_PURPOSES = {
+  reset: { title: "စကားဝှက် ပြန်သတ်ရန် ကုဒ်", needUser: true },
+  login: { title: "ဝင်ရောက်ရန် ကုဒ်", needUser: true },
+  register: { title: "စာရင်းသွင်းရန် ကုဒ်", needUser: false },
+};
+
+function codeKey(purpose, gmail) {
+  return `${purpose}:${gmail}`;
+}
+
+async function issueCode(env, gmail, purpose, chatOverride) {
+  const meta = CODE_PURPOSES[purpose];
+  if (!meta) return { status: 400, detail: "purpose မမှန်ပါ" };
+  const user = await doGet(env, gmail);
+  if (meta.needUser && !user) return { status: 404, detail: "ဒီ Gmail နဲ့ အကောင့် မရှိပါ" };
+  if (!meta.needUser && user) return { status: 409, detail: "ဒီ Gmail နဲ့ အကောင့် ရှိပြီးသားပါ — ဝင်ပါ" };
+  const key = codeKey(purpose, gmail);
+  const now = Date.now();
+  const prev = await doResetGet(env, key);
+  if (prev && prev.lastSentAt && now - prev.lastSentAt < RESET_CODE.cooldownSec * 1000) {
+    const wait = Math.ceil((RESET_CODE.cooldownSec * 1000 - (now - prev.lastSentAt)) / 1000);
+    return { status: 429, detail: `ကုဒ် ထပ်တောင်းဖို့ ${wait} စက္ကန့် စောင့်ပါ` };
+  }
+  const chatId = chatOverride || (await tgChatId(env));
+  if (!chatId) {
+    return { status: 503, detail: `Telegram ချိတ်ဆက်မှု မရသေးပါ — Admin Panel မှ @${tgBotName(env)} ကို ချိတ်ဆက်ပါ` };
+  }
+  const code = newResetCode();
+  const sent = await tgSend(
+    env,
+    chatId,
+    `Zero MT — ${meta.title}\n\nGmail: ${gmail}\nကုဒ်: ${code}\nသက်တမ်း: ${RESET_CODE.ttlSec / 60} မိနစ်\n\nဤကုဒ်ကို Zero MT site (စကားဝှက် ပြန်သတ်ရန် / ဝင်ရန် စာမျက်နှာ) တွင် ထည့်ပါ။ ကိုယ်တိုင် မတောင်းထားပါက လျစ်လျူရှုပါ။`
+  );
+  if (!sent.ok) return { status: 502, detail: `Telegram ပို့မအောင်မြင်ပါ — ${sent.error}` };
+  await doResetSet(env, key, {
+    purpose,
+    hash: await sha256Hex(code),
+    expiresAt: now + RESET_CODE.ttlSec * 1000,
+    lastSentAt: now,
+    tries: 0,
+  });
+  return { status: 200, ttl: RESET_CODE.ttlSec, bot: tgBotName(env) };
+}
+
+async function verifyCode(env, gmail, purpose, code) {
+  const clean = String(code || "").replace(/\s+/g, "");
+  if (!new RegExp(`^\\d{${RESET_CODE.digits}}$`).test(clean)) {
+    return { status: 400, detail: `ကုဒ် ${RESET_CODE.digits} လုံး ထည့်ပါ` };
+  }
+  const key = codeKey(purpose, gmail);
+  const rec = await doResetGet(env, key);
+  const now = Date.now();
+  if (!rec || !rec.expiresAt || now > rec.expiresAt) {
+    if (rec) await doResetDel(env, key);
+    return { status: 400, detail: "ကုဒ် သက်တမ်းကုန်သွားပါ — ကုဒ်အသစ် တောင်းပါ" };
+  }
+  if ((rec.tries || 0) >= RESET_CODE.maxTries) {
+    await doResetDel(env, key);
+    return { status: 429, detail: "ကုဒ် မှားခြင်း အကြိမ်ပြည့်သွားပါ — ကုဒ်အသစ် တောင်းပါ" };
+  }
+  if (rec.hash !== (await sha256Hex(clean))) {
+    rec.tries = (rec.tries || 0) + 1;
+    await doResetSet(env, key, rec);
+    return { status: 400, detail: `ကုဒ် မမှန်ပါ — နောက်ထပ် ${RESET_CODE.maxTries - rec.tries} ကြိမ် စမ်းနိုင်ပါသည်` };
+  }
+  await doResetDel(env, key);
+  return { status: 200, ok: true };
+}
+
 function getSession(req) {
   // Cross-origin SPA (GitHub Pages) may not be able to store the session cookie
   // (third-party cookie blocking), so workers.dev also accepts a Bearer token.
@@ -283,17 +424,157 @@ async function handleApi(request, env, url) {
     return Response.json({ ok: true, token }, { headers: { ...cors, "Set-Cookie": sessionCookie(token, secure, 60 * 60 * 24 * 7, sameSite) } });
   }
 
-  if (path === "/api/reset" && request.method === "POST") {
+  if (path === "/api/tg/code" && request.method === "POST") {
+    const body = await request.json().catch(() => ({}));
+    const gmail = String(body.gmail || "").trim().toLowerCase();
+    const purpose = String(body.purpose || "reset");
+    if (!GMAIL_RE.test(gmail)) return Response.json({ detail: "Gmail မမှန်ပါ" }, { status: 400, headers: cors });
+    const r = await issueCode(env, gmail, purpose);
+    if (r.status !== 200) return Response.json({ detail: r.detail }, { status: r.status, headers: cors });
+    return Response.json({ ok: true, ttl: r.ttl, bot: r.bot, purpose }, { headers: cors });
+  }
+
+  if (path === "/api/reset/request" && request.method === "POST") {
+    const body = await request.json().catch(() => ({}));
+    const gmail = String(body.gmail || "").trim().toLowerCase();
+    if (!GMAIL_RE.test(gmail)) return Response.json({ detail: "Gmail မမှန်ပါ" }, { status: 400, headers: cors });
+    const r = await issueCode(env, gmail, "reset");
+    if (r.status !== 200) return Response.json({ detail: r.detail }, { status: r.status, headers: cors });
+    return Response.json({ ok: true, ttl: r.ttl, bot: r.bot }, { headers: cors });
+  }
+
+  if ((path === "/api/reset/confirm" || path === "/api/reset") && request.method === "POST") {
     const body = await request.json().catch(() => ({}));
     const gmail = String(body.gmail || "").trim().toLowerCase();
     const password = String(body.password || "");
+    if (!GMAIL_RE.test(gmail)) return Response.json({ detail: "Gmail မမှန်ပါ" }, { status: 400, headers: cors });
+    if (password.length < 6) return Response.json({ detail: "စကားဝှက် အနည်းဆုံး ၆ လုံး ရှိရပါမယ်" }, { status: 400, headers: cors });
     const stored = await doGet(env, gmail);
     if (!stored) return Response.json({ detail: "ဒီ Gmail နဲ့ အကောင့် မရှိပါ" }, { status: 404, headers: cors });
-    if (password.length < 6) {
-      return Response.json({ detail: "စကားဝှက် အနည်းဆုံး ၆ လုံး ရှိရပါမယ်" }, { status: 400, headers: cors });
-    }
+    const v = await verifyCode(env, gmail, "reset", body.code);
+    if (v.status !== 200) return Response.json({ detail: v.detail }, { status: v.status, headers: cors });
     await doPost(env, "reset", { gmail, pwdHash: await sha256Hex(password) });
     return Response.json({ ok: true }, { headers: cors });
+  }
+
+  if (path === "/api/login/tg" && request.method === "POST") {
+    const body = await request.json().catch(() => ({}));
+    const gmail = String(body.gmail || "").trim().toLowerCase();
+    if (!GMAIL_RE.test(gmail)) return Response.json({ detail: "Gmail မမှန်ပါ" }, { status: 400, headers: cors });
+    const stored = await doGet(env, gmail);
+    if (!stored) return Response.json({ detail: "ဒီ Gmail နဲ့ အကောင့် မရှိပါ" }, { status: 404, headers: cors });
+    const v = await verifyCode(env, gmail, "login", body.code);
+    if (v.status !== 200) return Response.json({ detail: v.detail }, { status: v.status, headers: cors });
+    const token = await createSession({ user: { gmail: stored.gmail, username: stored.username } }, secret);
+    return Response.json(
+      { ok: true, token, user: { gmail: stored.gmail, username: stored.username } },
+      { headers: { ...cors, "Set-Cookie": sessionCookie(token, secure, 60 * 60 * 24 * 7, sameSite) } }
+    );
+  }
+
+  if (path === "/api/register/tg" && request.method === "POST") {
+    const body = await request.json().catch(() => ({}));
+    const gmail = String(body.gmail || "").trim().toLowerCase();
+    const username = String(body.username || "").trim();
+    const password = String(body.password || "");
+    if (!GMAIL_RE.test(gmail)) return Response.json({ detail: "Gmail မမှန်ပါ" }, { status: 400, headers: cors });
+    if (password.length < 6) return Response.json({ detail: "စကားဝှက် အနည်းဆုံး ၆ လုံး ရှိရပါမယ်" }, { status: 400, headers: cors });
+    if (await doGet(env, gmail)) return Response.json({ detail: "ဒီ Gmail နဲ့ အကောင့် ရှိပြီးသားပါ" }, { status: 409, headers: cors });
+    const v = await verifyCode(env, gmail, "register", body.code);
+    if (v.status !== 200) return Response.json({ detail: v.detail }, { status: v.status, headers: cors });
+    const user = {
+      gmail,
+      username: username || gmail.split("@")[0],
+      pwdHash: await sha256Hex(password),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    await doPost(env, "set", { gmail, user });
+    const token = await createSession({ user: { gmail: user.gmail, username: user.username } }, secret);
+    return Response.json(
+      { ok: true, token, user: { gmail: user.gmail, username: user.username } },
+      { headers: { ...cors, "Set-Cookie": sessionCookie(token, secure, 60 * 60 * 24 * 7, sameSite) } }
+    );
+  }
+
+  if (path === "/api/admin/telegram" && request.method === "POST") {
+    const payload = await verifySession(getSession(request), secret);
+    if (!payload || !payload.admin) {
+      return Response.json({ detail: "Unauthorized" }, { status: 401, headers: cors });
+    }
+    const body = await request.json().catch(() => ({}));
+    const action = String(body.action || "status");
+    const bot = tgBotName(env);
+    const tokenSet = !!tgToken(env);
+    const envChat = String(env.TELEGRAM_CHAT_ID || "").trim();
+    if (action === "status") {
+      const saved = await doSetting(env, "telegram_chat_id");
+      const chatId = envChat || saved;
+      return Response.json({
+        ok: true, token_set: tokenSet, bot, chat_id: chatId, configured: !!chatId,
+        source: envChat ? "secret" : saved ? "panel" : "",
+      }, { headers: cors });
+    }
+    if (action === "link") {
+      if (!tokenSet) return Response.json({ detail: "TELEGRAM_BOT_TOKEN secret မသတ်မှတ်ရသေးပါ" }, { status: 400, headers: cors });
+      const r = await tgCall(env, "getUpdates", { limit: 10, timeout: 0 });
+      if (!r.ok) {
+        if (/webhook/i.test(String(r.error || ""))) {
+          return Response.json({ detail: `Webhook သတ်မှတ်ထားသည် — @${bot} မှ /id ပို့ပြီး chat id ကို TELEGRAM_CHAT_ID secret မှာ ထည့်ပါ` }, { status: 400, headers: cors });
+        }
+        return Response.json({ detail: `Telegram: ${r.error}` }, { status: 502, headers: cors });
+      }
+      const updates = Array.isArray(r.result) ? r.result : [];
+      let chatId = "";
+      for (const u of updates) {
+        const m = u.message || u.edited_message || u.channel_post || {};
+        if (m.chat && m.chat.id) chatId = String(m.chat.id);
+      }
+      if (!chatId) return Response.json({ detail: `Telegram မှာ @${bot} ကို /start ပို့ပြီး ပြန်စမ်းပါ` }, { status: 400, headers: cors });
+      await doSettingSet(env, "telegram_chat_id", chatId);
+      return Response.json({ ok: true, chat_id: chatId, bot }, { headers: cors });
+    }
+    if (action === "test") {
+      const chatId = await tgChatId(env);
+      if (!chatId) return Response.json({ detail: `Telegram မချိတ်ဆက်ရသေးပါ — @${bot} ကို /start ပို့ပြီး ချိတ်ဆက်ပါ` }, { status: 400, headers: cors });
+      const r = await tgSend(env, chatId, "Zero MT — Telegram ချိတ်ဆက်မှု စမ်းသပ်ချက် အောင်မြင်သည်။");
+      if (!r.ok) return Response.json({ detail: `Telegram ပို့မအောင်မြင် — ${r.error}` }, { status: 502, headers: cors });
+      return Response.json({ ok: true, chat_id: chatId }, { headers: cors });
+    }
+    if (action === "unlink") {
+      if (!envChat) await doSettingSet(env, "telegram_chat_id", "");
+      return Response.json({ ok: true, configured: !!envChat }, { headers: cors });
+    }
+    return Response.json({ detail: "unknown action" }, { status: 400, headers: cors });
+  }
+
+  if (path === "/api/telegram/webhook" && request.method === "POST") {
+    const wh = String(env.TELEGRAM_WEBHOOK_SECRET || "");
+    if (wh && request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== wh) {
+      return Response.json({ ok: false }, { status: 401 });
+    }
+    const update = await request.json().catch(() => ({}));
+    const msg = update.message || update.edited_message || update.channel_post || {};
+    const chatId = msg.chat && msg.chat.id;
+    const text = String(msg.text || "").trim();
+    if (chatId) {
+      const bot = tgBotName(env);
+      if (text === "/id") {
+        await tgSend(env, String(chatId), `chat id: ${chatId}`);
+      } else if (/^\/(reset|login|register)(@\S+)?\b/i.test(text)) {
+        const cmd = text.match(/^\/(reset|login|register)/i)[1].toLowerCase();
+        const gmail = text.replace(/^\/[a-z]+(@\S+)?\s*/i, "").trim().toLowerCase();
+        if (!gmail || !GMAIL_RE.test(gmail)) {
+          await tgSend(env, String(chatId), `အသုံးပြုပုံ: /${cmd} your@gmail.com`);
+        } else {
+          const r = await issueCode(env, gmail, cmd, String(chatId));
+          if (r.status !== 200) await tgSend(env, String(chatId), `မအောင်မြင် — ${r.detail}`);
+        }
+      } else if (text.startsWith("/start") || text.startsWith("/help")) {
+        await tgSend(env, String(chatId), `Zero MT Reset Bot\n\n/login <gmail> — ဝင်ရောက်ရန် ကုဒ်\n/register <gmail> — စာရင်းသွင်းရန် ကုဒ်\n/reset <gmail> — စကားဝှက် ပြန်သတ်ရန် ကုဒ်\n/id — သင့် chat id\n\nကုဒ်ကို Zero MT site မှာ ထည့်ပါ။`);
+      }
+    }
+    return Response.json({ ok: true });
   }
 
   if (path === "/api/admin/check" && request.method === "POST") {

@@ -19,3 +19,9 @@ static_space/
 
 # GitHub Pages build output
 dist/
+
+# reset-code system runtime data / local secrets
+/.env
+/reset_codes.json
+/settings.json
+cloudflare/.dev.vars

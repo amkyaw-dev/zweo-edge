@@ -41,6 +41,18 @@
       </div>
       <button id="submitBtn" type="submit" onclick="doLogin()" data-en="Login" data-my="ဝင်မည်">ဝင်မည်</button>
       <p class="or-divider" data-en="or" data-my="သို့မဟုတ်">သို့မဟုတ်</p>
+      <div class="field-row">
+        <label for="code" data-en="Telegram code (6 digits)" data-my="Telegram ကုဒ် (၆ လုံး)">Telegram ကုဒ် (၆ လုံး)</label>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
+                 data-my-ph="ကုဒ် ၆ လုံး" data-en-ph="6-digit code" style="flex:1">
+          <button type="button" id="tgReqBtn" class="outline" onclick="requestLoginCode()"
+                  data-en="Get code" data-my="ကုဒ် တောင်းမည်" style="white-space:nowrap">ကုဒ် တောင်းမည်</button>
+        </div>
+        <p class="hint" data-en="Or send /login your@gmail.com to @Zero_Reset_Bot in Telegram." data-my="Telegram @Zero_Reset_Bot မှာ /login your@gmail.com ပို့၍လည်း ကုဒ် ရယူနိုင်ပါတယ်။">Telegram @Zero_Reset_Bot မှာ /login your@gmail.com ပို့၍လည်း ကုဒ် ရယူနိုင်ပါတယ်။</p>
+      </div>
+      <button type="button" id="tgBtn" class="secondary" onclick="doTgLogin()"
+              data-en="Login with Telegram code" data-my="Telegram ကုဒ်ဖြင့် ဝင်မည်">Telegram ကုဒ်ဖြင့် ဝင်မည်</button>
       <div style="display:flex;justify-content:space-between;font-size:0.9rem">
         <a href="/register" data-en="Create a new account" data-my="အကောင့်အသစ်ဖွင့်ရန်">အကောင့်အသစ်ဖွင့်ရန်</a>
         <a href="/reset" data-en="Forgot password?" data-my="စကားဝှက် မေ့နေလား?">စကားဝှက် မေ့နေလား?</a>
@@ -71,6 +83,42 @@
         btn.disabled = false; btn.textContent = (localStorage.getItem("lang") || "my") === "my" ? "ဝင်မည်" : "Login";
       }
     }
+    async function requestLoginCode() {
+      const msg = document.getElementById("msg");
+      const btn = document.getElementById("tgReqBtn");
+      const gmail = document.getElementById("gmail").value.trim();
+      msg.className = "msg err"; msg.textContent = "";
+      if (!gmail) { msg.textContent = "Gmail ထည့်ပါ။"; return; }
+      btn.disabled = true; btn.textContent = "…";
+      try {
+        const r = await post("/api/tg/code", { gmail, purpose: "login" });
+        msg.className = "msg ok";
+        msg.textContent = "ကုဒ်ကို @" + (r.bot || "Zero_Reset_Bot") + " (Telegram) မှ ပို့ထားပါသည် — " + Math.round((r.ttl || 600) / 60) + " မိနစ်အတွင်း ထည့်ပါ။";
+      } catch (e) {
+        msg.textContent = e.message;
+      } finally {
+        btn.disabled = false; btn.textContent = "ကုဒ် တောင်းမည်";
+      }
+    }
+
+    async function doTgLogin() {
+      const msg = document.getElementById("msg");
+      const gmail = document.getElementById("gmail").value.trim();
+      const code = document.getElementById("code").value.replace(/\s+/g, "");
+      msg.className = "msg err"; msg.textContent = "";
+      if (!gmail || !/^[0-9]{6}$/.test(code)) { msg.textContent = "Gmail နဲ့ ၆ လုံးကုဒ် ထည့်ပါ။"; return; }
+      try {
+        const res = await post("/api/login/tg", { gmail, code });
+        if (res.token) saveToken(res.token);
+        const me = await getMe();
+        const next = new URLSearchParams(location.search).get("next");
+        if (me.admin && !next) location.href = "/admin";
+        else location.href = next || "/tts";
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
     document.getElementById("password").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
   </script>
 </body>
