@@ -130,6 +130,20 @@
       </article>
 
       <!-- Users -->
+      <!-- Reset code / Telegram bot -->
+      <article id="tgCard">
+        <h3><span data-en="Reset Code Bot" data-my="Reset Code Bot">Reset Code Bot</span> — <span id="tgUser">@Zero_Reset_Bot</span></h3>
+        <p class="hint" data-en="Password reset codes are delivered through this Telegram bot." data-my="စကားဝှက် ပြန်သတ်ရန် ကုဒ်များကို ဤ Telegram bot မှတဆင့် ပို့ပေးမည်။">စကားဝှက် ပြန်သတ်ရန် ကုဒ်များကို ဤ Telegram bot မှတဆင့် ပို့ပေးမည်။</p>
+        <p class="hint" id="tgStatus">…</p>
+        <p class="msg" id="tgMsg"></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" id="tgLinkBtn" onclick="tgAction('link')" data-en="Connect Telegram" data-my="Telegram ချိတ်ဆက်မည်">Telegram ချိတ်ဆက်မည်</button>
+          <button type="button" class="outline" id="tgTestBtn" onclick="tgAction('test')" data-en="Send Telegram test" data-my="Telegram စမ်းသပ်ပို့မည်">Telegram စမ်းသပ်ပို့မည်</button>
+          <button type="button" class="outline" id="mailTestBtn" onclick="mailTest()" data-en="Send Email test" data-my="Email စမ်းသပ်ပို့မည်">Email စမ်းသပ်ပို့မည်</button>
+        </div>
+        <p class="hint" data-en="Send /start to the bot in Telegram, then press Connect." data-my="Telegram မှာ bot ကို /start ပို့ပြီး 「ချိတ်ဆက်မည်」 ကို နှိပ်ပါ။">Telegram မှာ bot ကို /start ပို့ပြီး 「ချိတ်ဆက်မည်」 ကို နှိပ်ပါ။</p>
+      </article>
+
       <article>
         <h3 data-en="Registered Users" data-my="မှတ်ပုံတင်ထားသော အသုံးပြုသူများ">မှတ်ပုံတင်ထားသော အသုံးပြုသူများ</h3>
         <table class="striped">
@@ -222,6 +236,55 @@
         return;
       }
       loadItems();
+      tgStatus();
+    }
+
+    async function tgStatus() {
+      const el = document.getElementById("tgStatus");
+      try {
+        const s = await post("/api/admin/telegram", { action: "status" });
+        document.getElementById("tgUser").textContent = "@" + (s.bot || "Zero_Reset_Bot");
+        if (!s.token_set) {
+          el.textContent = "Secret မထည့်ရသေးပါ — Cloudflare မှာ TELEGRAM_BOT_TOKEN secret ထည့်ပါ။";
+        } else if (!s.configured) {
+          el.textContent = "Bot ချိတ်ဆက်မထားပါ — Telegram မှာ @" + (s.bot || "Zero_Reset_Bot") + " ကို /start ပို့ပြီး 「ချိတ်ဆက်မည်」 နှိပ်ပါ။";
+        } else {
+          el.textContent = "ချိတ်ဆက်ထားသည် — chat id: " + s.chat_id + (s.source === "secret" ? " (secret)" : "");
+          el.className = "hint ok";
+        }
+        el.textContent += "  ·  Email: " + (s.mail_set ? "ပို့နိုင်သည် (GAS_MAIL_URL ✓)" : "GAS_MAIL_URL မထည့်ရသေး");
+      } catch (e) {
+        el.textContent = e.message;
+      }
+    }
+
+    async function tgAction(action) {
+      const msg = document.getElementById("tgMsg");
+      msg.className = "msg err"; msg.textContent = action === "link" ? "…" : "";
+      try {
+        const r = await post("/api/admin/telegram", { action });
+        msg.className = "msg ok";
+        msg.textContent = action === "link"
+          ? "Telegram ချိတ်ဆက်ပြီးပါပြီ — chat id: " + r.chat_id
+          : "စမ်းသပ်မက်ဆေ့ချ် ပို့ပြီးပါပြီ";
+        tgStatus();
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
+    async function mailTest() {
+      const gmail = prompt("စမ်းသပ်ပို့မည့် Email ထည့်ပါ / Email to send test to:");
+      if (!gmail) return;
+      const msg = document.getElementById("tgMsg");
+      msg.className = "msg err"; msg.textContent = "…";
+      try {
+        const r = await post("/api/admin/telegram", { action: "mail_test", gmail });
+        msg.className = "msg ok";
+        msg.textContent = "Email စမ်းသပ်မက်ဆေ့ချ် ပို့ပြီးပါပြီ — " + r.gmail;
+      } catch (e) {
+        msg.textContent = e.message;
+      }
     }
 
     async function loadItems() {
