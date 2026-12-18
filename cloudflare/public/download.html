@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Download — Zero MT</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <link rel="stylesheet" href="/css/custom.css?v=24">
+  <link rel="stylesheet" href="/css/custom.css?v=25">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#060a13">
-  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=24">
-  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=24">
+  <link rel="icon" type="image/png" href="/icons/favicon-32.png?v=25">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=25">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Zero MT">
   <meta name="mobile-web-app-capable" content="yes">
@@ -30,7 +30,7 @@
     <p class="hint center" id="dlError" hidden data-en="Could not load items." data-my="စာရင်း မရယူနိုင်ပါ။">စာရင်း မရယူနိုင်ပါ။</p>
   </main>
   <footer class="site"><span>Zero MT</span></footer>
-  <script src="/js/app.js?v=24"></script>
+  <script src="/js/app.js?v=25"></script>
   <script>
     const DL_ICONS = {
       app: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -52,6 +52,13 @@
     const svgWrap = (inner, size) => '<svg width="' + (size || 24) + '" height="' + (size || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
     const isMy = () => (localStorage.getItem("lang") || "my") === "my";
     const pick = (my, en) => (isMy() ? my : en);
+
+    function resolveUrl(url) {
+      if (!url) return "";
+      if (/^https?:\/\//i.test(url)) return url;
+      if (url.startsWith("/") && API) return API + url;
+      return url;
+    }
 
     function actionIcon(url) {
       if (!url) return ICON_DL;
@@ -91,7 +98,7 @@
       if (item.url) {
         const a = document.createElement("a");
         a.setAttribute("role", "button");
-        a.href = item.url;
+        a.href = resolveUrl(item.url);
         if (/^https?:\/\//i.test(item.url)) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
         if (item.url.indexOf("/files/") !== -1) a.setAttribute("download", "");
         a.innerHTML = '<span class="ico" aria-hidden="true">' + svgWrap(actionIcon(item.url), 18) + "</span> ";
