@@ -482,7 +482,7 @@ async function handleApi(request, env, url) {
     if (!GMAIL_RE.test(gmail)) return Response.json({ detail: "Gmail မမှန်ပါ" }, { status: 400, headers: cors });
     const r = await issueCode(env, gmail, purpose);
     if (r.status !== 200) return Response.json({ detail: r.detail }, { status: r.status, headers: cors });
-    return Response.json({ ok: true, ttl: r.ttl, bot: r.bot, purpose }, { headers: cors });
+    return Response.json({ ok: true, ttl: r.ttl, bot: r.bot, channel: r.channel, to: r.to, purpose }, { headers: cors });
   }
 
   if (path === "/api/reset/request" && request.method === "POST") {
@@ -491,7 +491,7 @@ async function handleApi(request, env, url) {
     if (!GMAIL_RE.test(gmail)) return Response.json({ detail: "Gmail မမှန်ပါ" }, { status: 400, headers: cors });
     const r = await issueCode(env, gmail, "reset");
     if (r.status !== 200) return Response.json({ detail: r.detail }, { status: r.status, headers: cors });
-    return Response.json({ ok: true, ttl: r.ttl, bot: r.bot }, { headers: cors });
+    return Response.json({ ok: true, ttl: r.ttl, bot: r.bot, channel: r.channel, to: r.to }, { headers: cors });
   }
 
   if ((path === "/api/reset/confirm" || path === "/api/reset") && request.method === "POST") {
