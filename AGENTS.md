@@ -16,6 +16,10 @@ palette bg `#060a13`, brand `#2fe6ff` `#5b8cff` `#2ce6a6` `#ffd166`. No emoji.
     and commits it to the root.
 - **Local preview**: FastAPI `app.py` on ports 12000/12001 (serves `cloudflare/public`; `--port` flag).
 
+## Input limits (Worker Free plan: 50 subrequests / invocation budget)
+- `/tts` max 5000 chars; `/tts-srt` max 200 KB, max 40 cues, max 500 chars/cue.
+- Constants live in `LIMITS` in `cloudflare/src/index.js`; the UI mirrors them in `tts.html`.
+
 ## Gotchas
 - Binary audio frames from the TTS websocket are `[2-byte header len][headers][audio]`; strip `headerLen+2`.
 - rate/pitch/volume must keep their unit (`+0%`, `+0Hz`) or Microsoft rejects the SSML with close 1007.
